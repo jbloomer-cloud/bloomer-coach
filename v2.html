@@ -1354,7 +1354,7 @@ function finisherForBase(s,d,ctxId){
   const out=Object.assign({},T,pool[start]);
   if(ctxId==='bare'){ const B=FIN_BARE[s.finisher]; out.bare=B[mod(weekIdx(d)+FIN_OFFSET[s.finisher],B.length)]; return out; }
   if(!ctxId||!CTX_KIT[ctxId]||!out[ctxId])return out;
-  const have=haveKit(ctxId,d);
+  const have=haveKit(ctxId,d).filter(k=>!ST.commonKit||COMMON_KIT.indexOf(k)>-1);
   if(textFits(out[ctxId],have))return out;
   for(let i=1;i<pool.length;i++){ const it=pool[(start+i)%pool.length];
     if(it[ctxId]&&textFits(it[ctxId],have)){ const o=Object.assign({},T,it); o.sub=true; return o; } }
@@ -1362,6 +1362,19 @@ function finisherForBase(s,d,ctxId){
     if(it[k]&&textFits(it[k],have)){ const o=Object.assign({},T,it); o[ctxId]=it[k]; o.sub=true; return o; } } }
   return out;
 }
+// Simple finishers that work in almost any gym: dumbbells, bodyweight, a bike or treadmill.
+FIN_POOL.emom.push(
+  {full_gym:'Alternating, 12 min:<br>Odd — 10 DB thrusters<br>Even — 12 cal bike or 200 m treadmill run',
+   limited_gym:'Alternating, 12 min:<br>Odd — 10 DB thrusters<br>Even — 10 burpees',minimal:'Alternating, 12 min:<br>Odd — 15 air squats<br>Even — 10 burpees'},
+  {full_gym:'Min 1 — 12 DB snatches, alternate arms<br>Min 2 — 12 cal bike<br>Min 3 — 10 push-ups<br>Repeat ×4',
+   limited_gym:'Min 1 — 12 DB snatches, alternate arms<br>Min 2 — 10 burpees<br>Min 3 — 10 push-ups<br>Repeat ×4',minimal:'Min 1 — 10 burpees<br>Min 2 — 20 mountain climbers<br>Min 3 — 10 push-ups<br>Repeat ×4'});
+FIN_POOL.amrap.push(
+  {kind:'Couplet',why:'Two simple moves, ten minutes, any gym. Go hard on every round.',
+   full_gym:'10 min, as many rounds as possible:<br>10 DB thrusters · 10 burpees',limited_gym:'10 min, as many rounds as possible:<br>10 DB thrusters · 10 burpees',minimal:'10 min, as many rounds as possible:<br>15 air squats · 10 burpees'},
+  {full_gym:'10 min, as many rounds as possible:<br>200 m treadmill run · 10 DB push press · 10 DB reverse lunges',
+   limited_gym:'10 min, as many rounds as possible:<br>200 m treadmill run · 10 DB push press · 10 DB reverse lunges',minimal:'10 min, as many rounds as possible:<br>200 m run · 10 push-ups · 10 lunges'});
+FIN_POOL.cond.push(
+  {full_gym:'8 min on the bike or treadmill:<br>30 s hard · 30 s easy',limited_gym:'8 min on the treadmill or bike:<br>30 s hard · 30 s easy',minimal:'8 min:<br>30 s burpees or fast feet · 30 s easy'});
 // ══ FINISHER VARIETY — more workouts, no repeat kit in a week, cardio, and a Swap ══
 // Couplets: one machine plus one loaded movement, as many rounds as possible — the
 // Josh Bridges style. Short, brutal, and the erg keeps it honest.
@@ -2525,7 +2538,19 @@ function planPick(p,ctxId,d,sid){
   // volume day's hinge is for 8–15 reps: an RDL (or a DB RDL when the heavy day is already the RDL), never trap bar or deficit
   if(sid==='volume'&&p==='hinge'&&ctxId==='full_gym'&&!v.hand&&!v.sub){ const nm=v.name==='Romanian deadlift'?'Dumbbell RDL':'Romanian deadlift';
     if(nm!==v.name){ const inf=exInfo(nm)||{}; v=Object.assign({},v,{name:nm,note:inf.note||v.note}); } }
-  return v;
+  return ST.commonKit?commonPick(p,v,ctxId,d):v;
+}
+// ══ COMMON KIT — for gyms abroad: kit almost every gym has (barbells, dumbbells, a bench, a cable stack,
+// a pull-up bar, a treadmill or bike). Specialist kit (trap bar, belt squat, cuffs…) is replaced by the
+// closest common option; finishers use only common kit. Turned on in Adjust. ══
+const RARE_RX=/trap bar|belt squat|pendulum|v-squat|hydraulic|cuffed|machine lateral|preacher curl machine|reverse hyper|glute ham|plate-loaded lateral|landmine|safety bar/i;
+const COMMON_KIT=['barbell','bench','pullup','cable','db','treadmill','bike'];
+function commonPick(p,v,ctxId,d){
+  if(!v||!RARE_RX.test(v.name))return v;
+  const have=haveKit(ctxId,d), ok=n=>!RARE_RX.test(n)&&!FALLBACK_RX.test(n)&&exNeeds(n).every(k=>have.indexOf(k)>-1);
+  const c=altsFor(p,v.name).filter(ok), k=moveKind(v.name), n=c.filter(x=>moveKind(x)===k)[0]||c[0];
+  if(!n)return v; const inf=exInfo(n)||{};
+  return {name:n,note:inf.note||v.note,sc:inf.sc,match:'close',common:true,commonFor:v.name};
 }
 // Pairs on two fixed stations: swap the accessory (or a secondary lift) for a free-weight option
 // your hand allows; if there is none, or both are anchors, make that block straight sets.
@@ -2660,6 +2685,7 @@ function ngPick(i,j){ const r=NG&&NG.rows[i]; if(!r||j===0)return; const n=r.opt
 function ngMore(i){ const r=NG&&NG.rows[i]; if(!r)return; openExSwap(NG.ds,NG.sid,r.p,NG.ctx); EXSW.back=-2; }
 // kg or lb, from Adjust: open sessions convert what is already typed and planned. History is stored
 // in kg, so switching never loses anything.
+function setCommonKit(on){ ST.commonKit=!!on; save(); renderAll(); toast(on?'Common kit only':'All kit'); }
 function setUnit(u){ if((ST.unit||'kg')===u)return;
   Object.keys(ST.drafts||{}).forEach(k=>{ const D=ST.drafts[k], f=D.unit||'kg'; if(f===u)return;
     (D.ex||[]).forEach(e=>(e.sets||[]).forEach(t=>{ if(t.kg!==''&&t.kg!==undefined&&t.kg!==null)t.kg=toDisp(fromDisp(t.kg,f),u); if(t.pk)t.pk=toDisp(fromDisp(t.pk,f),u); }));
@@ -3537,6 +3563,8 @@ function finisherForAll(s,d,ctxId){
     if(L.length){ const c=L[mod(weekIdx(d)*2+(s.id==='volume'?1:0),L.length)]; f=Object.assign({},c.f,{engine:true}); } }
   else if(ctxId!=='bare'&&CTX_KIT[ctxId]){ const j=finIdx(s.finisher,d,ctxId), it=FIN_POOL[s.finisher][j];
     if(j!==mod(weekIdx(d)+FIN_OFFSET[s.finisher],FIN_POOL[s.finisher].length)&&it[ctxId])f=Object.assign({},FINISHERS[s.finisher],it); }
+  // common kit: whatever was picked above must still need only common kit
+  if(ST.commonKit&&f&&ctxId!=='bare'&&CTX_KIT[ctxId]&&f[ctxId]&&!textFits(f[ctxId],haveKit(ctxId,d).filter(k=>COMMON_KIT.indexOf(k)>-1)))f=finisherForBase(s,d,ctxId)||f;
   if(!handHold())return finWeighted(f);
   const o=Object.assign({},f);
   Object.keys(CONTEXTS).concat(['bare']).forEach(k=>{ if(typeof o[k]==='string'){ const t=handText(o[k],k); if(t!==o[k]){ o[k]=t; if(k===ctxId)o.handChanged=true; } } });
@@ -4602,6 +4630,8 @@ function renderAdjust(){
       (cap?'<div class="hintl">'+(cap===30?'The main lifts at 2 hard sets each, plus whatever extras fit.':'The main lifts in full, the extras that fit, a shorter finisher.')+'</div>':'')+'</div>':'')+
     (emom?'<div class="opt"><div class="opt-k">Layout</div>'+seg([['pairs','Pairs'],['straight','Straight sets']],emomOn(s,ctxId,d)?'pairs':'straight',v=>'setDayStyle('+CA+',\''+v+'\')')+
       '<div class="hintl">Busy gym? Straight sets, or split a single pair from its label.</div></div>':'')+
+    (lift&&(CTX_KIT[ctxId]||[]).length?'<div class="opt"><div class="opt-k">Gym kit</div>'+seg([['all','Everything'],['common','Common only']],ST.commonKit?'common':'all',v=>'setCommonKit('+(v==='common')+')')+
+      (ST.commonKit?'<div class="hintl">Barbells, dumbbells, a bench, cables, a pull-up bar, a bike or treadmill. Specialist kit is swapped for the closest common option, and finishers stay simple.</div>':'')+'</div>':'')+
     '<div class="opt"><div class="opt-k">Weights in</div>'+seg([['kg','kg'],['lb','lb']],ST.unit||'kg',v=>'setUnit(\''+v+'\')')+'</div>'+
     '<div class="opt"><div class="opt-k">Warm-up</div>'+seg([['full','Full · 10 min'],['quick','Quick · 5 min']],ST.warmMode==='quick'?'quick':'full',v=>'ST.warmMode=\''+v+'\';save();renderAll()')+'</div>'+
     '<button class="mitem" onclick="openKitPick()">Kit today<span>'+esc(CONTEXTS[ctxId].label)+' ›</span></button>'+
@@ -4951,7 +4981,7 @@ function sessionBody(s,ctxId,d){
         const sch=presScheme(scheme,pr);
         const rst=b&&b.how==='straight'&&!logged?'rest '+(MAIN_PATS.indexOf(p)>-1?(capFor(s,d)===30?'90 s':'2–2.5 min'):(capFor(s,d)===30?'60 s':'60–90 s')):'';
         CUE_HTML[okey]={name:v.name,scheme:scheme,html:'<div class="ex-note">'+esc(v.note)+'</div>'+
-          (v.swapped?'<div class="ex-swap" style="color:var(--accent);">Your swap — instead of '+esc(v.swapFor)+'</div>':v.autoPair?'<div class="ex-swap" style="color:var(--accent);">Instead of '+esc(v.pairFor)+', so the pair stays at one spot — Swap to change it</div>':v.hand?'<div class="ex-swap" style="color:var(--red);">Hand — instead of '+esc(v.handFor)+'</div>':v.sub?'<div class="ex-swap" style="color:var(--amber);">No '+esc(v.subWhy.toLowerCase())+' here — instead of '+esc(v.subFor)+'</div>':swap)+
+          (v.common&&!v.swapped?'<div class="ex-swap" style="color:var(--amber);">Common kit — instead of '+esc(v.commonFor)+'</div>':'')+(v.swapped?'<div class="ex-swap" style="color:var(--accent);">Your swap — instead of '+esc(v.swapFor)+'</div>':v.autoPair?'<div class="ex-swap" style="color:var(--accent);">Instead of '+esc(v.pairFor)+', so the pair stays at one spot — Swap to change it</div>':v.hand?'<div class="ex-swap" style="color:var(--red);">Hand — instead of '+esc(v.handFor)+'</div>':v.sub?'<div class="ex-swap" style="color:var(--amber);">No '+esc(v.subWhy.toLowerCase())+' here — instead of '+esc(v.subFor)+'</div>':swap)+
           (v.handTip&&!/^Grip check/.test(v.handTip)?'<div class="ex-swap" style="color:var(--red);">'+esc(v.handTip)+'</div>':'')+prog+
           (sg?'<div class="ex-swap" style="color:var(--accent);">Suggested '+sg.disp+sg.unit+sg.per+' · '+esc(sg.why)+'</div>':'')+
           (BW_EX[v.name]?'<div class="ex-swap" style="color:var(--accent);">'+esc(BW_EX[v.name])+'</div>':'')+
