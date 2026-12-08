@@ -2573,7 +2573,8 @@ function openExSwap(ds,sid,p,ctxId){ EXSW={ds:ds,sid:sid,p:p,ctx:ctxId,back:SHEE
 // another way (close), or bands and bodyweight (fallback — better than skipping, harder to progress).
 function moveKind(n){ n=String(n||'');
   return /calf/i.test(n)?'calf':/rear delt|face pull|reverse pec|pull-apart/i.test(n)?'rear':/fly|pec deck|crossover/i.test(n)?'fly':/straight-arm|pullover/i.test(n)?'latiso':/row/i.test(n)&&!/upright/i.test(n)?'row':
-    /pulldown|pull-up|chin-up|pullover/i.test(n)?'vpull':/leg curl/i.test(n)?'legcurl':/lunge|split|step-up/i.test(n)?'lunge':/squat|leg press/i.test(n)?'squat':
+    /pulldown|pull-up|chin-up|pullover/i.test(n)?'vpull':/leg curl|glute ham/i.test(n)?'legcurl':
+    /RDL|romanian|deadlift|good morning|stiff-leg|pull-through/i.test(n)?'hinge':/hip thrust|glute bridge|kickback|back extension|reverse hyper|swing/i.test(n)?'hipext':/lunge|split|step-up/i.test(n)?'lunge':/squat|leg press/i.test(n)?'squat':
     /carry|pallof|woodchop|cable lift|plank|dead bug/i.test(n)?'trunk':/press|push-up|\bdips?\b/i.test(n)?'press':muscleOf(n); }
 const FALLBACK_RX=/\bband\b|backpack|rope row|legs resist|pike push-up|incline push-up|bodyweight/i;
 function swapTiers(p,ctxId,d,sid){
@@ -2589,7 +2590,13 @@ function swapTiers(p,ctxId,d,sid){
   const gym=(CTX_KIT[ctxId]||[]).length>0, kit=n=>exNeeds(n).length>0;
   const order=L=>gym?L.filter(n=>fits(n)&&kit(n)).concat(L.filter(n=>fits(n)&&!kit(n)),L.filter(n=>!fits(n))):L.filter(fits).concat(L.filter(n=>!fits(n)));
   const pool=all.concat(same), pk=moveKind(plan.name), fb=n=>FALLBACK_RX.test(n);
-  return {plan,cur,have,fits,st,held,later,good:order(pool.filter(n=>!fb(n)&&moveKind(n)===pk)),close:order(pool.filter(n=>!fb(n)&&moveKind(n)!==pk)),fall:order(pool.filter(n=>fb(n)&&(mus==='Other'||muscleOf(n)===mus)))};
+  // closest first: kit that fits, then the most words in common with the plan's exercise (RDL = Romanian deadlift)
+  const STOPW=['cable','dumbbell','barbell','the','and','with'];   // common kit is not a difference; specialist kit (Smith, machine, plate-loaded) is
+  const words=n=>String(n).toLowerCase().replace(/\brdl\b/g,'romanian deadlift').replace(/\bdb\b/g,'dumbbell').split(/[^a-z]+/).filter(w=>w.length>2&&STOPW.indexOf(w)<0);
+  const ref=words(plan.name).concat(words(cur.name)), sim=n=>words(n).filter(w=>ref.indexOf(w)>-1).length;
+  const extra=n=>words(n).length-sim(n);   // ties: the plainer variant (Dumbbell RDL before Deficit RDL)
+  const rank=L=>L.map((n,i)=>[n,i]).sort((a,b)=>(fits(b[0])-fits(a[0]))||(sim(b[0])-sim(a[0]))||(extra(a[0])-extra(b[0]))||(a[1]-b[1])).map(x=>x[0]);
+  return {plan,cur,have,fits,st,held,later,good:rank(order(pool.filter(n=>!fb(n)&&moveKind(n)===pk))),close:rank(order(pool.filter(n=>!fb(n)&&moveKind(n)!==pk))),fall:order(pool.filter(n=>fb(n)&&(mus==='Other'||muscleOf(n)===mus)))};
 }
 function renderExSwap(){
   const X=EXSW, d=parseD(X.ds), T=swapTiers(X.p,X.ctx,d,X.sid), plan=T.plan, cur=T.cur, have=T.have, fits=T.fits;
