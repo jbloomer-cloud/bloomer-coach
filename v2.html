@@ -635,7 +635,7 @@ const PAT_SCHEME={
 };
 // Rep ranges on the main schemes rotate by block too (same lifts, new stimulus).
 const SCHEME_ROT={
-  heavy:{full_gym:['4 × 4–6 @ RPE 8','5 × 3–5 @ RPE 8','4 × 5–7 @ RPE 8'],limited_gym:['4 × 6–8 @ RPE 8','5 × 5–7 @ RPE 8','4 × 8–10 @ RPE 8']},
+  heavy:{full_gym:['4 × 4–6 @ RPE 8','5 × 4–6 @ RPE 8','4 × 5–7 @ RPE 8'],limited_gym:['4 × 6–8 @ RPE 8','5 × 5–7 @ RPE 8','4 × 8–10 @ RPE 8']},
   volume:{full_gym:['3 × 8–12 @ RPE 9','4 × 10–12 @ RPE 9','3 × 12–15 @ RPE 9'],limited_gym:['3 × 10–12 @ RPE 9','4 × 12–15 @ RPE 9','3 × 15–20 @ RPE 9']},
   upper:{full_gym:['3 × 8–12 @ RPE 9','4 × 6–10 @ RPE 9','3 × 12–15 @ RPE 9']}
 };
@@ -3398,6 +3398,8 @@ function prescribe(name,p,scheme,unit,nOver){
   const ss=schemeSets(scheme), r0=repRange(scheme)||{lo:ss.reps,hi:ss.reps}, sc0=String(scheme).replace(/\s*[@·]\s*RPE.*$/i,'');
   const timed=/\d\s*(s|m)\b/.test(sc0), iso=ISO_PATS.test(p||'');
   const r={lo:r0.lo,hi:!iso&&!timed&&!BW_EX[name]&&r0.hi-r0.lo>=4?r0.lo+2:r0.hi}, n=nOver||ss.n, step=stepFor(name,p,unit), last=freshLast(name)||relLast(name);
+  // never under 4 reps on a loaded lift: 3s are not worth the joints for this goal
+  if(!timed&&!BW_EX[name]&&r.lo<4){ r.lo=4; r.hi=Math.max(r.hi,6); }
   const out={n:n,lo:r.lo,hi:r.hi,timed:timed};
   if(!last){ const sg=suggestWeight(name,scheme,unit), st=sg?'':starterKg(name,unit);
     out.reps=timed?r.lo:niceReps(r.lo,r.hi); out.kg=sg?sg.disp:st; out.kind=sg?'sug':st?'start':'new';
