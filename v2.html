@@ -2658,6 +2658,13 @@ function openNewGym(ti,sid){
 function ngPick(i,j){ const r=NG&&NG.rows[i]; if(!r||j===0)return; const n=r.opts[j];
   EXSW={ds:NG.ds,sid:NG.sid,p:r.p,ctx:NG.ctx,back:-2,list:[n]}; if(n===r.plan)pickExSwap(-1); else pickExSwap(0); }
 function ngMore(i){ const r=NG&&NG.rows[i]; if(!r)return; openExSwap(NG.ds,NG.sid,r.p,NG.ctx); EXSW.back=-2; }
+// kg or lb, from Adjust: open sessions convert what is already typed and planned. History is stored
+// in kg, so switching never loses anything.
+function setUnit(u){ if((ST.unit||'kg')===u)return;
+  Object.keys(ST.drafts||{}).forEach(k=>{ const D=ST.drafts[k], f=D.unit||'kg'; if(f===u)return;
+    (D.ex||[]).forEach(e=>(e.sets||[]).forEach(t=>{ if(t.kg!==''&&t.kg!==undefined&&t.kg!==null)t.kg=toDisp(fromDisp(t.kg,f),u); if(t.pk)t.pk=toDisp(fromDisp(t.pk,f),u); }));
+    if(D.fin&&D.fin.kg)D.fin.kg=toDisp(fromDisp(D.fin.kg,f),u); D.unit=u; });
+  ST.unit=u; save(); renderAll(); toast('Weights in '+u); }
 // Switch units mid-session: convert what is already typed, remember the choice.
 function logUnit(u){
   const from=LOG.unit||'kg'; if(from===u)return;
@@ -2868,7 +2875,7 @@ function inlFin(ds,sid,ctxId,f,el){ const D=dayDraft(ds,sid,ctxId,true); if(!D.f
 function inlSets(e,ds,sid,ctxId,p){
   const A="'"+ds+"','"+sid+"','"+ctxId+"','"+p+"'";
   return '<div onclick="event.stopPropagation()" style="margin:8px 0 4px;">'+
-    '<div class="lglab" style="grid-template-columns:22px 1fr 1fr 40px;"><div></div><div>kg</div><div>reps</div><div></div></div>'+
+    '<div class="lglab" style="grid-template-columns:22px 1fr 1fr 40px;"><div></div><div>'+((ST.drafts[logKey(ds,sid)]||{}).unit||ST.unit||'kg')+'</div><div>reps</div><div></div></div>'+
     e.sets.map((t,j)=>'<div class="lgset" style="grid-template-columns:22px 1fr 1fr 40px;"><div class="lgn"'+(t.amrap?' style="font-size:12px;color:var(--accent);font-style:normal;font-weight:700;"':'')+'>'+(t.amrap?'max':(j+1))+'</div>'+
       '<input class="lgi" type="number" inputmode="decimal" step="0.5" value="'+esc(t.kg||'')+'" placeholder="'+esc(t.pk||'kg')+'" oninput="inlSet('+A+','+j+',\'kg\',this)">'+
       '<input class="lgi" type="number" inputmode="numeric" value="'+esc(t.reps||'')+'" placeholder="'+esc(t.pr||'reps')+'" oninput="inlSet('+A+','+j+',\'reps\',this)">'+
@@ -4595,6 +4602,7 @@ function renderAdjust(){
       (cap?'<div class="hintl">'+(cap===30?'The main lifts at 2 hard sets each, plus whatever extras fit.':'The main lifts in full, the extras that fit, a shorter finisher.')+'</div>':'')+'</div>':'')+
     (emom?'<div class="opt"><div class="opt-k">Layout</div>'+seg([['pairs','Pairs'],['straight','Straight sets']],emomOn(s,ctxId,d)?'pairs':'straight',v=>'setDayStyle('+CA+',\''+v+'\')')+
       '<div class="hintl">Busy gym? Straight sets, or split a single pair from its label.</div></div>':'')+
+    '<div class="opt"><div class="opt-k">Weights in</div>'+seg([['kg','kg'],['lb','lb']],ST.unit||'kg',v=>'setUnit(\''+v+'\')')+'</div>'+
     '<div class="opt"><div class="opt-k">Warm-up</div>'+seg([['full','Full · 10 min'],['quick','Quick · 5 min']],ST.warmMode==='quick'?'quick':'full',v=>'ST.warmMode=\''+v+'\';save();renderAll()')+'</div>'+
     '<button class="mitem" onclick="openKitPick()">Kit today<span>'+esc(CONTEXTS[ctxId].label)+' ›</span></button>'+
     ((CTX_KIT[ctxId]||[]).length?'<button class="mitem" onclick="openKit(\''+ds+'\',\''+ctxId+'\')">Something missing here?<span>'+esc(missingAt(d).map(k=>KIT[k]).join(', ')||'mark it')+' ›</span></button>':'')+
