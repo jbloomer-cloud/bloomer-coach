@@ -2144,7 +2144,8 @@ function relLast(name,skipKey){
   ST.sessions.forEach(s=>{ if(!s||!s.date||isStale(s.date))return; if(skipKey&&logKey(s.date,s.sid)===skipKey)return;
     (s.exercises||[]).forEach(e=>{ if(e.name===name||!(e.sets||[]).length||isDbEx(e.name)!==isDbEx(name)||BW_EX[e.name])return;
       if(/hydraulic/i.test(e.name)!==/hydraulic/i.test(name))return;   // a hydraulic dial is not kg
-      const ok=fam?fam.test(e.name):e.swappedFrom===name&&muscleOf(e.name)===muscleOf(name);
+      // same family (not across movements: a rear delt fly is not a chest fly), or what you swapped it for — same movement only
+      const ok=moveKind(e.name)===moveKind(name)&&(fam?fam.test(e.name):e.swappedFrom===name&&muscleOf(e.name)===muscleOf(name));
       if(ok&&(!best||s.date>best.date))best={date:s.date,sets:e.sets,feel:e.feel,from:e.name}; }); });
   return best;
 }
