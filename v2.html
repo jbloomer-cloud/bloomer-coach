@@ -1829,7 +1829,7 @@ function exSeries(name,all){
   ST.sessions.forEach(s=>{
     if(!s||!s.date)return;
     (s.exercises||[]).forEach(e=>{
-      if(e.name===name){ const v=epley(e.sets); if(v>0)out.push({d:s.date,v}); }
+      if(e.name===name&&!e.odd){ const v=epley(e.sets); if(v>0)out.push({d:s.date,v}); }
     });
   });
   out.sort((a,b)=>(safeDate(a.d)||0)-(safeDate(b.d)||0));
@@ -1879,7 +1879,7 @@ function lastExLog(name,skipKey){
     if(!s||!s.date)return;
     if(skipKey&&logKey(s.date,s.sid)===skipKey)return;
     (s.exercises||[]).forEach(e=>{
-      if(e.name===name&&(e.sets||[]).length&&(!best||s.date>best.date))best={date:s.date,sets:e.sets,feel:e.feel};
+      if(e.name===name&&!e.odd&&(e.sets||[]).length&&(!best||s.date>best.date))best={date:s.date,sets:e.sets,feel:e.feel};
     });
   });
   return best;
@@ -2142,7 +2142,7 @@ function relLast(name,skipKey){
   if(BW_EX[name]||/calf/i.test(name))return null;
   const fam=VAR_FAM.filter(r=>r.test(name))[0]; let best=null;
   ST.sessions.forEach(s=>{ if(!s||!s.date||isStale(s.date))return; if(skipKey&&logKey(s.date,s.sid)===skipKey)return;
-    (s.exercises||[]).forEach(e=>{ if(e.name===name||!(e.sets||[]).length||isDbEx(e.name)!==isDbEx(name)||BW_EX[e.name])return;
+    (s.exercises||[]).forEach(e=>{ if(e.name===name||e.odd||!(e.sets||[]).length||isDbEx(e.name)!==isDbEx(name)||BW_EX[e.name])return;
       if(/hydraulic/i.test(e.name)!==/hydraulic/i.test(name))return;   // a hydraulic dial is not kg
       // same family (not across movements: a rear delt fly is not a chest fly), or what you swapped it for — same movement only
       const ok=moveKind(e.name)===moveKind(name)&&(fam?fam.test(e.name):e.swappedFrom===name&&muscleOf(e.name)===muscleOf(name));
@@ -2829,7 +2829,7 @@ function saveLog(){
     if(old)ST.runs[ST.runs.indexOf(old)]=rec; else ST.runs.push(rec);
   } else {
     const ticks=L.ex.some(e=>e.sets.some(t=>t.done));   // ticked any? then only ticked sets count
-    const ex=L.ex.map(e=>({name:e.name,pattern:e.pattern,match:e.match,scheme:e.scheme,swappedFrom:e.swappedFrom||undefined,feel:e.feel||undefined,
+    const ex=L.ex.map(e=>({name:e.name,pattern:e.pattern,match:e.match,scheme:e.scheme,swappedFrom:e.swappedFrom||undefined,feel:e.feel||undefined,odd:e.odd||undefined,
         sets:e.sets.filter(t=>(!ticks||t.done)&&!(e.skip&&!t.done)).map(t=>({kg:fromDisp(t.kg!==''&&t.kg!==undefined&&t.kg!==null?t.kg:t.st?'':(t.pk||''),L.unit||'kg'),reps:parseInt(setVal(t,'reps'))||0})).filter(t=>t.reps>0)}))
       .filter(e=>e.sets.length);
     if(!ex.length){ toast('Fill in at least one set first'); return; }
@@ -2881,6 +2881,18 @@ function inlAdd(ds,sid,ctxId,p){
 }
 // remove the last set, unless it is the only one or already ticked
 // How it felt — one tap when the last set is ticked. Feeds the next target.
+// Odd kit: a machine that is clearly not like the usual one (much lighter or heavier for the same effort).
+// Its sets still count as work, but not for targets, maxes or new bests. Suggested when today's sets
+// are more than 25% off your usual estimated strength on this exercise.
+function oddLink(e,D,ds,sid,ctxId,p,name){
+  const A="'"+ds+"','"+sid+"','"+ctxId+"','"+p+"'";
+  if(e.odd)return '<span class="cuelink" style="margin-left:12px;color:var(--amber);" onclick="inlOdd('+A+')">Odd kit ✓ — undo</span>';
+  const u=(D&&D.unit)||ST.unit||'kg', done=e.sets.filter(t=>t.done&&parseFloat(t.kg)>0).map(t=>({kg:fromDisp(t.kg,u),reps:t.reps||t.pr}));
+  const ser=exSeries(name), ref=ser.length?ser[ser.length-1].v:0, now=done.length?epley(done):0, off=ref>0&&now>0&&Math.abs(now/ref-1)>0.25;
+  return '<span class="cuelink" style="margin-left:12px;'+(off?'color:var(--amber);font-weight:700;':'color:var(--ink3);')+'" onclick="inlOdd('+A+')">'+(off?'Way off your usual — odd kit?':'Odd kit?')+'</span>';
+}
+function inlOdd(ds,sid,ctxId,p){ const e=inlEx(ds,sid,ctxId,p); if(!e)return; e.odd=!e.odd; save(); renderAll(); sheetRefresh();
+  if(e.odd)toast('Marked odd kit — counts as work, not for your targets or maxes'); }
 function inlFeel(ds,sid,ctxId,p,f){ const e=inlEx(ds,sid,ctxId,p); if(!e)return; e.feel=e.feel===f?undefined:f; save(); renderAll(); sheetRefresh(); }
 function inlDel(ds,sid,ctxId,p){
   const e=inlEx(ds,sid,ctxId,p); if(!e||e.sets.length<2)return; const l=e.sets[e.sets.length-1]; if(l.done){ toast('Untick the last set first'); return; }
@@ -3486,8 +3498,8 @@ function isTopSet(sid,p){ return sid==='heavy'&&ANCHORS.indexOf(p)>-1; }
 // New bests in a logged session: estimated 1RM against everything before that day.
 function sessionPRs(log){
   if(!log||!log.exercises)return [];
-  return log.exercises.map(e=>{ const cur=epley(e.sets); if(!cur)return null;
-    const prev=ST.sessions.filter(x=>x&&x.date<log.date).reduce((m,x)=>Math.max(m,...(x.exercises||[]).filter(y=>y.name===e.name).map(y=>epley(y.sets))),0);
+  return log.exercises.map(e=>{ const cur=e.odd?0:epley(e.sets); if(!cur)return null;
+    const prev=ST.sessions.filter(x=>x&&x.date<log.date).reduce((m,x)=>Math.max(m,...(x.exercises||[]).filter(y=>y.name===e.name&&!y.odd).map(y=>epley(y.sets))),0);
     return prev>0&&cur>prev?{name:e.name,cur:cur,prev:prev}:null; }).filter(Boolean);
 }
 function blockN(b){ return b&&b.pats&&b.pats.length>1&&(b.how==='alt'||b.how==='ss')?b.n:0; }
@@ -4399,7 +4411,7 @@ function syncTrends(){
     (s.exercises||[]).forEach(e=>{ muscleAdd(w.sets,e.name,e.sets.length);
       const lk=e.name+'|'+k, top=e.sets.reduce((a,t)=>(parseFloat(t.kg)||0)>(parseFloat(a.kg)||0)?t:a,e.sets[0]||{kg:0,reps:0}), est=epley(e.sets);
       const cur=L[lk]||(L[lk]={name:e.name,wk:k,top:0,reps:'',est:0,sets:0});
-      cur.sets+=e.sets.length; if((parseFloat(top.kg)||0)>cur.top){ cur.top=parseFloat(top.kg)||0; cur.reps=top.reps; } if(est>cur.est)cur.est=est; }); });
+      cur.sets+=e.sets.length; if(!e.odd&&(parseFloat(top.kg)||0)>cur.top){ cur.top=parseFloat(top.kg)||0; cur.reps=top.reps; } if(!e.odd&&est>cur.est)cur.est=est; }); });
   ST.runs.filter(r=>r&&r.date).forEach(r=>{ const w=get(wk(r.date)); w.runs++; w.km+=parseFloat(r.km)||0; });
   (ST.cardio||[]).filter(c=>c&&c.date).forEach(c=>{ get(wk(c.date)).cmin+=parseInt(c.mins)||0; });
   (ST.body||[]).filter(b=>b&&b.date).sort((a,b)=>a.date<b.date?-1:1).forEach(b=>{ const w=get(wk(b.date)); if(b.kg)w.kg=syncNum(b.kg); if(b.waist)w.waist=syncNum(b.waist); });
@@ -4423,7 +4435,7 @@ function syncTabs(){
     rows.push([s.date,dow(s.date),lbl(s.sid),kit(s.ctx),s.style==='emom'?'Lift (EMOM)':SESSIONS[s.sid]&&SESSIONS[s.sid].kind==='cond'?'Conditioning':'Lift',
       ex.map(e=>e.name).join(', '),ex.reduce((a,e)=>a+e.sets.length,0)||'',
       f?(f.skipped?'Skipped':(f.txt||f.kind||'')):'',f?(f.score||''):'',f?(f.reps||''):'',f?syncNum(f.kg):'','','','','',[s.notes,f&&f.note&&f.note!=='done'?'Finisher: '+f.note:''].filter(Boolean).join(' · ')]);
-    ex.forEach(e=>e.sets.forEach((t,i)=>sets.push([s.date,lbl(s.sid),e.name,e.swappedFrom||'',i+1,syncNum(t.kg),t.reps,i===0?({easy:'too easy',right:'right',hard:'too hard'}[e.feel]||''):''])));
+    ex.forEach(e=>e.sets.forEach((t,i)=>sets.push([s.date,lbl(s.sid),e.name,e.swappedFrom||'',i+1,syncNum(t.kg),t.reps,i===0?[({easy:'too easy',right:'right',hard:'too hard'}[e.feel]||''),e.odd?'odd kit':''].filter(Boolean).join(' · '):''])));
   });
   ST.runs.filter(r=>r&&r.sid&&r.date>=from).forEach(r=>rows.push([r.date,dow(r.date),lbl(r.sid),kit(r.ctx),'Run','','','','','','',r.strava?'':r.km,
     r.paceSec?Math.floor(r.paceSec/60)+':'+String(Math.round(r.paceSec%60)).padStart(2,'0'):'','','',r.strava?'Done — details on Strava':r.notes||'']));
@@ -5018,7 +5030,8 @@ function sessionBody(s,ctxId,d){
             '<button class="chip'+(pe.feel===f[0]?' active':'')+'" onclick="inlFeel(\''+ds0+'\',\''+s.id+'\',\''+ctxId+'\',\''+p+'\',\''+f[0]+'\')">'+f[1]+'</button>').join('')+'</div>':'')+
           '<div class="ex-more" onclick="event.stopPropagation()">'+
             (aimLine||rst||handHold()?'<div class="hintl">'+esc([aimLine,rst?'Rest '+rst.replace(/^rest /,'')+' between sets.':'',b&&b.how==='ss'&&b.pats.length>1?'Rest '+(b.rest||90)+' s after both.':'',tempoOf(s.id,p)].filter(Boolean).join(' '))+
-              (handHold()?' <span style="color:var(--red);">'+esc(v.handTip&&!/^Grip check/.test(v.handTip)?v.handTip:'Hand: first set is a grip check.')+'</span>':'')+'</div>':'')+(pe?inlSets(pe,ds0,s.id,ctxId,p):'')+'<div class="xact"><span class="cuelink" onclick="openCues(\''+okey+'\')">How to do it · cues &amp; history ›</span></div></div></div>'; };
+              (handHold()?' <span style="color:var(--red);">'+esc(v.handTip&&!/^Grip check/.test(v.handTip)?v.handTip:'Hand: first set is a grip check.')+'</span>':'')+'</div>':'')+(pe?inlSets(pe,ds0,s.id,ctxId,p):'')+'<div class="xact"><span class="cuelink" onclick="openCues(\''+okey+'\')">How to do it · cues &amp; history ›</span>'+
+              (pe&&!logged?oddLink(pe,P,ds0,s.id,ctxId,p,v.name):'')+'</div></div></div>'; };
       const lay=sessionLayout(s,ctxId,d);
       let LET=0;
       // A pair or superset: one box, A1 / A2, and how to run it in one line. Straight sets: a letter each.
