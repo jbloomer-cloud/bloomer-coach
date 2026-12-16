@@ -3954,7 +3954,7 @@ function bodyDueCard(){
   if(!bodyDue())return '';
   return '<div class="card" style="display:flex;align-items:center;gap:12px;"><div style="flex:1;min-width:0;"><div class="ctitle">Weekly check-in</div>'+
     '<div class="sub">Weight and waist — thirty seconds, once a week.</div></div>'+
-    '<button class="btn btn-p" style="width:auto;padding:8px 16px;" onclick="openBody()">Check in</button></div>';
+    '<button class="btn btn-g" style="width:auto;padding:8px 16px;" onclick="openBody()">Check in</button></div>';
 }
 function bodyCard(){
   const B=bodySorted(), kg=B.filter(b=>b.kg), wa=B.filter(b=>b.waist);
@@ -4583,7 +4583,7 @@ function renderChips(){
   document.getElementById('hdrL').textContent=CUR_PAGE==='today'?DOW[(d.getDay()+6)%7]+' '+d.getDate()+' '+MONTHS[d.getMonth()]+' · Wk '+blockWeek():PAGE_NAME[CUR_PAGE]||'';
   document.getElementById('kitPill').textContent=CONTEXTS[CTX].label+' ▾';
   const hp=document.getElementById('handPill');
-  if(handHold()){ const g=handStage(), p=pushStage(); hp.style.display=''; hp.textContent='Hand · '+(p!==g?'push '+p:'stage '+g); }
+  if(handHold()&&CUR_PAGE==='today'){ const g=handStage(), p=pushStage(); hp.style.display=''; hp.textContent='Hand · '+(p!==g?'push '+p:'stage '+g); }
   else hp.style.display='none';
 }
 function sheetOpen(h){ document.getElementById('sheetBody').innerHTML='<div class="sheet-grab"></div>'+h; document.getElementById('sheet').classList.add('open'); }
@@ -4602,6 +4602,7 @@ function renderAdjust(){
   const seg=(opts,cur,call)=>'<div class="sgc">'+opts.map(o=>'<button class="'+(o[0]===cur?'on':'')+'" onclick="'+call(o[0])+';renderAdjust()">'+o[1]+'</button>').join('')+'</div>';
   const lift=s.kind==='strength'&&CONTEXTS[ctxId].strength!=='none', emom=lift&&EMOM_LAYOUT[s.id]&&EMOM_CTX.indexOf(ctxId)>-1;
   sheetOpen('<div class="sheet-t">Adjust today</div><div class="sheet-s">'+esc(s.label)+(lift?' · about '+sessionMins(s,ctxId,d)+' min':'')+'</div>'+
+    (fourthChips(s.id,d)?'<div class="opt"><div class="opt-k">This session</div>'+fourthChips(s.id,d).replace(/pickFourth\(/g,'closeSheet();pickFourth(')+'</div>':'')+
     (lift?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'Full'],[45,'45 min'],[30,'30 min']],cap,v=>'setCap('+CA+','+v+')')+
       (cap?'<div class="hintl">'+(cap===30?'The main lifts at 2 hard sets each, plus whatever extras fit.':'The main lifts in full, the extras that fit, a shorter finisher.')+'</div>':'')+'</div>':'')+
     (emom?'<div class="opt"><div class="opt-k">Layout</div>'+seg([['pairs','Pairs'],['straight','Straight sets']],emomOn(s,ctxId,d)?'pairs':'straight',v=>'setDayStyle('+CA+',\''+v+'\')')+
@@ -4856,16 +4857,15 @@ function todayCard(ti,d,dateStr,slot,isD){
   else { const w=condWorkout(s.id,d); meta=w?w.kind+' · '+w.dur:''; }
   const tt=lift?['lift','Lift · '+(emomOn(s,CTX,d)?'EMOM pairs':'straight sets')]:s.kind==='run'&&!condWorkout(s.id,d)?['run','Run']:['cond','Conditioning'];
   const fc=lift&&!done?finCount(ds,s.id):null, pct=fc&&fc.all?Math.round(fc.done/fc.all*100):0;
-  return '<div class="tdh"><span class="ttag '+tt[0]+'">'+tt[1]+'</span><div class="tdt">'+esc(slotLabel(slot,d))+'</div>'+(meta?'<div class="tdm">'+esc(meta)+'</div>':'')+
+  return '<div class="tdh">'+(lift?'':'<span class="ttag '+tt[0]+'">'+tt[1]+'</span>')+'<div class="tdt">'+esc(slotLabel(slot,d))+'</div>'+(meta?'<div class="tdm">'+esc(meta)+'</div>':'')+
       (lift&&!done?'<div class="pbar"><div id="pbarFill" style="width:'+pct+'%;"></div></div>':'')+
       (done?'':'<div class="tdb">'+(lift?'<button class="ghost" onclick="openAdjust('+A+')">Adjust</button>':'')+'<button class="ghost" onclick="openWhy('+A+')">Why this session</button>'+
         '<button class="ghost" style="margin-left:auto;" onclick="openMore('+A+(isD?',true':'')+')">More</button></div>')+'</div>'+
-    fourthChips(s.id,d)+
     (done?'<div class="xcard" style="padding:16px;margin-top:16px;">'+loggedBlock(ds,s.id,s.kind)+
         sessionPRs(done).map(x=>'<div class="hintl" style="color:var(--green);font-weight:600;">New best: '+esc(x.name)+' — est. '+x.cur+' kg (was '+x.prev+')</div>').join('')+'</div>'+
         '<button class="btn btn-g" style="margin-top:12px;" onclick="openLog('+A+')">Edit the log</button>'+
         '<button class="btn btn-g" style="margin-top:8px;color:var(--red);" onclick="deleteLog(\''+ds+'\',\''+s.id+'\')">Delete the log</button>'
-      :sessionBody(s,CTX,d))+quickAdds(ds,lift)+(!done&&canLog&&!slot.race?finBar(ti,s.id):'');
+      :sessionBody(s,CTX,d))+(lift?'':quickAdds(ds,lift))+(!done&&canLog&&!slot.race?finBar(ti,s.id):'');
 }
 function runStrip(ti,d,slot){
   const s=SESSIONS[slot.id], ds=localDateStr(d), done=logFor(ds,s.id), k=ds+'|'+s.id+'|strip', open=!!OPEN_EX[k], ri=runInfo(s,d);
@@ -4951,7 +4951,7 @@ function sessionBody(s,ctxId,d){
         const typed=pe?Math.max.apply(null,[0].concat(pe.sets.map(t=>parseFloat(t.kg)||0))):0;
         const wk=typed>0?'last':pr.kind==='add'?'up':pr.kind==='start'||pr.kind==='new'?'find':'sug';
         const wtx2=typed>0?'today '+typed+' '+unit+each:pr.kg?(pr.kind==='add'?'↑ ':pr.kind==='start'?'start ~':'')+pr.kg+' '+unit+each:BW_EX[v.name]?'bodyweight':exNeeds(v.name).length?'find your weight':'';
-        const aimLine=(pr.why||'')+(isTopSet(s.id,p)?' Last set (max): as many good reps as you can, stop 1 short — it sets next week\'s weight.':'');
+        const aimLine=String(pr.why||'').replace(/^Last time .*?\.\s+/,'')+(isTopSet(s.id,p)?' Last set: max reps, stop 1 short.':'');
         const sch=presScheme(scheme,pr);
         const rst=b&&b.how==='straight'&&!logged?'rest '+(MAIN_PATS.indexOf(p)>-1?(capFor(s,d)===30?'90 s':'2–2.5 min'):(capFor(s,d)===30?'60 s':'60–90 s')):'';
         CUE_HTML[okey]={name:v.name,scheme:scheme,html:'<div class="ex-note">'+esc(v.note)+'</div>'+
@@ -5007,8 +5007,7 @@ function sessionBody(s,ctxId,d){
         (f.engine?'<div class="fin-why" style="color:var(--accent);">Engine focus is on — change it in Settings.</div>':'')+
         '<div class="fin-why">'+esc(f.why)+'</div></div></div>';
       if((CTX_KIT[ctxId]||[]).length){ const miss=missingAt(d);
-        body+='<button class="xlink" onclick="event.stopPropagation();openKit(\''+localDateStr(d)+'\',\''+ctxId+'\')">'+
-          (miss.length?'Missing here: '+esc(miss.map(k=>KIT[k]).join(', '))+' — change':'Something missing here? Mark it and the session adjusts')+'</button>'; }
+        if(miss.length)body+='<button class="xlink" onclick="event.stopPropagation();openKit(\''+localDateStr(d)+'\',\''+ctxId+'\')">Missing here: '+esc(miss.map(k=>KIT[k]).join(', '))+' — change</button>'; }
       else if(BAR_CTX.indexOf(ctxId)>-1){ const hb=hasBar(ctxId,d);
         body+='<button class="xlink" onclick="event.stopPropagation();toggleBar(\''+localDateStr(d)+'\')">'+
           (hb?'✓ Pull-up bar here — tap if it is gone':'Found a pull-up bar? Tap and your back work becomes pull-ups')+'</button>'; }
@@ -5237,10 +5236,11 @@ function saveMaxes(){
   if(!n){ toast('Type a max first'); return; }
   save(); renderAll(); toast(n===1?'Max saved':n+' maxes saved');
 }
-let MX_OPEN=false;
+let MX_OPEN=false, VAR_OPEN=false;
 function renderProgress(){
   PROG_NAMES=[];
   const tap=n=>{ PROG_NAMES.push(n); return ' onclick="openLift('+(PROG_NAMES.length-1)+')" style="cursor:pointer;"'; };
+  let varRows='', varN=0;
   const lifts=ANCHORS.map(k=>{
     const canon=ANCHOR_CANON[k], pts=anchorSeries(k).map(p=>p.v);
     let rows=pts.length
@@ -5253,8 +5253,8 @@ function renderProgress(){
     patternNames(k).forEach(n=>{
       if(n===canon)return;
       const vp=exSeries(n).map(p=>p.v), lg=lastExLog(n);
-      if(!lg)return;
-      rows+=vp.length
+      if(!lg)return; varN++;
+      varRows+=vp.length
         ? '<div class="mrow var"'+tap(n)+'><div style="flex-shrink:0;">'+spark(vp,56,22,false,'var(--ink3)')+'</div>'+
           '<div class="m-l"><div class="m-n">'+esc(n)+'</div>'+
           '<div class="m-s">'+vp.length+(vp.length===1?' session':' sessions')+' · its own line</div></div>'+
@@ -5264,7 +5264,7 @@ function renderProgress(){
           '<div class="m-s">'+esc(setsSummary(lg.sets))+' · '+dShort(lg.date)+'</div></div>'+
           '<div class="m-v"><div class="m-val dim" style="font-size:15px;">no load</div></div></div>';
     });
-    return rows; }).join('');
+    return rows; }).join('')+(varN?'<div class="divider" style="cursor:pointer;margin:8px 0 0;" onclick="VAR_OPEN=!VAR_OPEN;renderProgress();">Other lifts ('+varN+') '+(VAR_OPEN?'▲':'▼')+'</div>'+(VAR_OPEN?varRows:''):'');
   const rs=runSeries(), km=rs.map(r=>r.km), pc=rs.filter(r=>r.pace>0).map(r=>r.pace);
   const runs=rs.length
     ? '<div class="mrow"><div style="flex-shrink:0;">'+spark(km,56,26,false,'var(--accent)')+'</div>'+
@@ -5284,7 +5284,7 @@ function renderProgress(){
         '<button class="lgx" onclick="deleteBench(\''+esc(b.date)+'\')">✕</button></div>').join('')
     : '<div class="ex-note">Not tested yet. 12 minutes, no equipment — 10 push-ups, 15 air squats, 10 burpees.</div>')+
     (benchDue()&&bv.length?'<div class="warn" style="margin:12px 0 0;">Due — last test was '+dShort(bl.date)+'.</div>':'')+
-    '<button class="btn btn-p" style="margin-top:12px;" onclick="openBench()">Log a test</button>';
+    '<button class="btn btn-g" style="margin-top:12px;" onclick="openBench()">Log a test</button>';
   const ergKeys=['row1k','row2k','skiErg1k','skiErg2k'];
   const ergLabels={row1k:'Row 1k',row2k:'Row 2k',skiErg1k:'Ski erg 1k',skiErg2k:'Ski erg 2k'};
   const ergRows=ergKeys.map(k=>{ const v=ST.ergPRs[k];
@@ -5302,10 +5302,9 @@ function renderProgress(){
   const anyAnchor=ANCHORS.some(k=>exSeries(ANCHOR_CANON[k],true).length);
   const card=(t,sub,inner)=>'<div class="card-lg"><div class="ctitle">'+t+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')+'<div style="margin-top:8px;">'+inner+'</div></div>';
   document.getElementById('pg-bench').innerHTML=
-    bodyDueCard()+consistencyCard()+musclesCard()+
+    bodyDueCard()+musclesCard()+consistencyCard()+
     card('Strength','Estimated one-rep max for each main lift. Tap one for its history.',lifts||'<div class="ex-note">Log a session and your lifts show here.</div>')+
     '<div class="divider" style="cursor:pointer;" onclick="MX_OPEN=!MX_OPEN;renderProgress();">Your maxes — behind the suggested weights '+(MX_OPEN?'▲':'▼')+'</div>'+(MX_OPEN?maxesCard():'')+
-    (anyAnchor?styleCard():'')+
     card('Recent','',recent)+
     bodyCard()+
     (rs.length?card('Running','Logged here — most runs live on Strava.',runs):'')+
