@@ -3357,7 +3357,7 @@ function handText(t,ctxId){
     [/push-ups? on the bells/gi,ps===1?(full?'machine chest press':'bent-over DB row'):'DB floor press'],
     [/pike push-ups?(?:, slow lowering)?/gi,ps===1?(full?'cable lateral raises':gym?'DB lateral raises':'prone Y raises'):gym?'neutral-grip DB shoulder presses':'prone Y raises'],
     [/(?:sphinx|diamond|close-grip) push-ups?/gi,ps===1?(full?'rope pushdowns':gym?'DB kickbacks':band?'band triceps pushdowns':'reverse snow angels'):gym?'DB skull crushers':band?'band triceps pushdowns':'reverse snow angels'],
-    [/(?:hand-release |pause |tempo |archer |incline )?push-ups?/gi,ps===1?(full?'machine chest presses':gym?'bent-over DB rows':band?'band chest presses':'rope rows (legs resist)'):'incline push-ups on fists or handles'],
+    [/(?:hand-release |pause |tempo |archer |incline )?push-ups?(?!s? on fists)/gi,ps===1?(full?'machine chest presses':gym?'bent-over DB rows':band?'band chest presses':'rope rows (legs resist)'):'incline push-ups on fists or handles'],
     [/wall[- ]ball(?: shots|s)?/gi,'DB thrusters'],
     [/barbell thrusters/gi,ps===1?'DB squats (DBs at your sides)':st===1?'DB thrusters':null],
     [/DB thrusters/gi,ps===1?'DB squats (DBs at your sides)':null],
@@ -3617,7 +3617,39 @@ const WODS=[
   {id:'diane',name:'Diane',group:'cf',kind:'For time',dur:'~8 min',needs:['barbell'],load:true,
    text:'For time, 21-15-9:<br>Deadlifts (102 kg / 225 lb) · handstand push-ups (or pike push-ups)'}
 ]);
-const WOD_GROUPS={rope:'Rope + bodyweight',upper:'Upper body + abs — no kit',cf:'CrossFit benchmarks',cx:'Complexes'};
+// ══ ROPE + BODYWEIGHT SESSIONS — full sessions for travel, by time: 40, 30, 20 and 10 minutes.
+// Strength first (push-ups close to failure, rope rows, legs, core), then skipping and burpees. ══
+const BW_SESS=[
+  {id:'bw40a',name:'Upper + engine',mins:40,kind:'Session',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — 4 rounds, rest 60 s: max push-ups (stop 1 short) · 12 rope rows (legs resist) · 30 s hollow hold<br>B — 3 rounds: 10 pike push-ups · 12 split squats each leg · 15 sit-ups<br>C — EMOM 10: odd 50 skips · even 8 burpees<br>Finish: 2 × 30 s side plank each side'},
+  {id:'bw40b',name:'Legs + lungs',mins:40,kind:'Session',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 lunges<br>A — 4 rounds, rest 60 s: 15 squat jumps · 12 split squats each leg, 3 s down · 20 walking lunges<br>B — 3 rounds: 20 sit-ups · 15 single-leg glute bridges each side · 30 s plank<br>C — two Tabatas, 1 min between (20 s on · 10 s off × 8): skipping, then air squats<br>Finish: 2 min easy skipping'},
+  {id:'bw40c',name:'Full-body chipper',mins:40,kind:'For time',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>Chipper for time, 30 min cap:<br>200 skips · 50 air squats · 40 push-ups · 30 rope rows · 40 walking lunges · 30 V-ups · 200 skips<br>Finish: 3 × 30 s hollow hold'},
+  {id:'bw30a',name:'Push + core ladder',mins:30,kind:'Session',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — ladder, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 10 sit-ups after every rung<br>B — EMOM 10: odd 40 skips · even 10 V-ups<br>Finish: 2 × 30 s side plank each side'},
+  {id:'bw30b',name:'Pull + legs',mins:30,kind:'Session',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 4 rounds, rest 60 s: 12 rope rows, 2 s squeeze · 15 squat jumps · 12 reverse lunges each leg<br>B — 12 min, as many rounds as possible: 50 skips · 10 burpees · 15 sit-ups'},
+  {id:'bw30c',name:'Rope intervals + abs',mins:30,kind:'Session',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping<br>A — 10 rounds: 40 s fast skipping · 20 s rest<br>B — 3 rounds: 15 leg raises · 20 bicycle crunches · 30 s hollow hold · 12 push-ups'},
+  {id:'bw20a',name:'EMOM 20',mins:20,kind:'EMOM',dur:'20 min',
+   text:'Every minute for 20 minutes, 5 rounds of:<br>Min 1 — 50 skips<br>Min 2 — 12 push-ups<br>Min 3 — 15 air squats<br>Min 4 — 15 sit-ups'},
+  {id:'bw20b',name:'Chipper 20',mins:20,kind:'For time',dur:'20 min',
+   text:'For time, 20 min cap:<br>150 skips · 40 air squats · 30 sit-ups · 20 push-ups · 40 walking lunges · 150 skips'},
+  {id:'bw20c',name:'Upper burner',mins:20,kind:'AMRAP',dur:'20 min',
+   text:'20 min, as many rounds as possible:<br>10 push-ups · 10 rope rows (legs resist) · 50 skips · 10 V-ups'},
+  {id:'bw10a',name:'Ten-minute EMOM',mins:10,kind:'EMOM',dur:'10 min',
+   text:'Every minute for 10 minutes:<br>Odd — 40 skips<br>Even — 10 push-ups + 10 sit-ups'},
+  {id:'bw10b',name:'Ladder 10',mins:10,kind:'AMRAP',dur:'10 min',
+   text:'10 min, climbing ladder:<br>2 push-ups · 4 squats · 6 sit-ups, then 4 · 8 · 12, then 6 · 12 · 18 … as far as you get'},
+  {id:'bw10c',name:'Double Tabata',mins:10,kind:'Intervals',dur:'10 min',
+   text:'20 s on · 10 s off × 8, twice, 1 min between:<br>1 — skipping<br>2 — push-ups and sit-ups, alternating'}
+].map(w=>Object.assign({group:'bw',needs:[],rope:true},w));
+WODS.push.apply(WODS,BW_SESS);
+// how long a workout takes, in minutes, for the time filter (from its own minutes or its "~15 min")
+function wodMins(w){ return w.mins||parseInt((String(w.dur||'').match(/(\d+)\s*min/)||[])[1])||0; }
+function minsBucket(m){ return !m?'':m<=12?'10':m<=24?'20':m<=34?'30':'40'; }
+const WOD_GROUPS={bw:'Rope + bodyweight sessions',rope:'Rope + bodyweight',upper:'Upper body + abs — no kit',cf:'CrossFit benchmarks',cx:'Complexes'};
 COMPLEXES.forEach((c,i)=>WODS.push({id:'cx'+(i+1),name:c.name,group:'cx',kind:'Complex',dur:'~15–20 min',needs:[c.kit],load:true,text:c.text,hand:c.hand}));
 function wodById(id){ return handWod(WODS.filter(w=>w.id===id)[0]||null); }
 function wodLogs(id){ return ST.sessions.filter(x=>x&&x.sid==='wod:'+id&&x.finisher).sort((a,b)=>a.date<b.date?1:-1); }
@@ -3635,8 +3667,8 @@ function libFilter(f){ LIBF=f; openLib(LIBDAY,true); }
 function openLib(ds,keep){
   ds=ds||localDateStr(new Date()); LIBDAY=ds;
   const d=parseD(ds), ctxId=ctxForDate(d);
-  if(!keep)LIBF=(ctxId==='travel'||ctxId==='minimal'||ctxId==='bare')?'rope':'all';
-  const show=w=>LIBF==='rope'?!!w.rope:LIBF==='upper'?!!w.upper:LIBF==='fits'?!wodMissing(w,ctxId,d).length:true;
+  if(!keep)LIBF='all';
+  const show=w=>LIBF==='fits'?!wodMissing(w,ctxId,d).length:/^\d+$/.test(LIBF)?minsBucket(wodMins(w))===LIBF:true;
   const row=w=>{ const miss=wodMissing(w,ctxId,d), last=wodLogs(w.id)[0], best=wodBest(w.id);
     return '<button class="act" style="padding:12px 12px;'+(miss.length?'opacity:.45;':'')+'" onclick="openWod(\''+w.id+'\')">'+
       '<span style="flex:1;min-width:0;">'+esc(w.name)+(w.rope?' <span class="tagmini t-rope">➰ rope</span>':'')+(w.upper?' <span class="tagmini t-same">💪 upper</span>':'')+'<small>'+esc(w.kind)+' · '+esc(w.dur)+
@@ -3647,8 +3679,8 @@ function openLib(ds,keep){
   document.getElementById('sheetBody').innerHTML='<div class="sheet-grab"></div>'+
     '<div class="sheet-t">Quick workout</div>'+
     '<div class="sheet-s">Not part of the plan — pick one whenever you fancy it. Sorted for the kit '+(ds===localDateStr(new Date())?'you have today':'on '+dShort(ds))+' ('+esc(CONTEXTS[ctxId].label)+'); greyed ones need kit that is not there.</div>'+
-    '<div class="chips" style="margin-bottom:4px;">'+chip('all','All')+chip('rope','➰ Rope')+chip('upper','💪 Upper')+chip('fits','Fits today')+'</div>'+
-    (ctxId==='full_gym'?['cf','cx','upper','rope']:['rope','upper','cx','cf']).map(g=>{ const L=sorted(g); return L.length?'<div class="divider" style="margin:12px 0 8px;">'+WOD_GROUPS[g]+'</div>'+L.map(row).join(''):''; }).join('')+
+    '<div class="chips" style="margin-bottom:4px;">'+chip('all','Any')+chip('10','10 min')+chip('20','20 min')+chip('30','30 min')+chip('40','40 min')+chip('fits','Fits today')+'</div>'+
+    (ctxId==='full_gym'?['cf','cx','upper','bw','rope']:['bw','rope','upper','cx','cf']).map(g=>{ const L=sorted(g); return L.length?'<div class="divider" style="margin:12px 0 8px;">'+WOD_GROUPS[g]+'</div>'+L.map(row).join(''):''; }).join('')+
     '<button class="btn btn-g" style="margin-top:8px;" onclick="closeSheet()">Close</button>';
   document.getElementById('sheet').classList.add('open');
 }
@@ -3657,8 +3689,8 @@ function openWod(id){
   document.getElementById('sheetBody').innerHTML='<div class="sheet-grab"></div>'+
     '<div class="sheet-t">'+esc(w.name)+'</div><div class="sheet-s">'+(w.rope?'<span class="tagmini t-rope">➰ rope</span> ':'')+esc(WOD_GROUPS[w.group])+' · '+esc(w.kind)+' · '+esc(w.dur)+'</div>'+
     (miss.length?'<div class="warn">Needs '+esc(miss.map(k=>KIT[k].toLowerCase()).join(', '))+', which is not marked as here.</div>':'')+
-    '<div class="fin" style="margin-top:0;"><div class="fin-body">'+w.text+'</div>'+
-      (w.rope?(w.id!=='annie'?'<div class="fin-why">'+ROPE_WARM+'</div>':'')+ropeNotes(d):'')+
+    '<div class="fin" style="margin-top:0;"><div class="fin-body">'+handText(w.text,ctxId)+'</div>'+
+      (w.rope?(w.id!=='annie'&&w.group!=='bw'?'<div class="fin-why">'+ROPE_WARM+'</div>':'')+ropeNotes(d):'')+
       (w.load?'<div class="fin-why">'+WOD_LOAD+'</div>':'')+'</div>'+
     (L.length?'<div class="card" style="margin-top:8px;padding:4px 16px;">'+L.slice(0,5).map(x=>'<div class="mrow"><div class="m-l"><div class="m-n">'+dShort(x.date)+' '+x.date.slice(0,4)+(best===x?' <span class="tick">best</span>':'')+'</div>'+
       (x.finisher.note?'<div class="m-s">'+esc(x.finisher.note)+'</div>':'')+'</div><div class="m-v"><div class="m-val" style="font-size:15px;">'+esc(finScoreTxt(x.finisher)||'done')+'</div></div></div>').join('')+'</div>'
@@ -3678,7 +3710,7 @@ function renderWodLog(){
     '<div class="sheet-t">'+(L.edit?'Edit':'Log')+' · '+esc(w.name)+'</div>'+
     '<div class="sheet-s">'+DOW[(d.getDay()+6)%7]+' '+d.getDate()+' '+MONTHS[d.getMonth()]+(last?' · last time '+esc(finScoreTxt(last.finisher)||'done'):'')+'</div>'+
     '<div class="lgex" style="background:var(--lime-l);"><div class="fin-top" style="margin-bottom:8px;"><div class="fin-kind">'+esc(w.kind)+'</div><div class="fin-dur">'+esc(w.dur)+'</div></div>'+
-      '<div class="fin-body">'+wodHtml(w.text)+'</div>'+scoreInputs(L.fin)+(w.load||/kettlebell|\bDB\b|barbell|\bkg\b/i.test(w.text)?finKgRow(L.fin,w.text,(last&&last.finisher.kg)||''):'')+
+      '<div class="fin-body">'+wodHtml(handText(w.text,L.ctx))+'</div>'+scoreInputs(L.fin)+(w.load||/kettlebell|\bDB\b|barbell|\bkg\b/i.test(w.text)?finKgRow(L.fin,w.text,(last&&last.finisher.kg)||''):'')+
       '<textarea class="lgt" rows="2" placeholder="'+(w.load?'Scaling, how it felt':'How it felt, any scaling')+'" oninput="logFin(\'note\',this)">'+esc(L.fin.note)+'</textarea></div>'+
     '<button class="btn btn-p" style="margin-top:4px;" onclick="saveLog()">Save</button>'+
     (L.edit?'<button class="btn btn-g" style="margin-top:8px;color:var(--red);" onclick="deleteWodLog()">Delete this score</button>':'')+
