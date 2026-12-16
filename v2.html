@@ -2836,7 +2836,7 @@ function saveLog(){
       .filter(e=>e.sets.length);
     if(!ex.length){ toast('Fill in at least one set first'); return; }
     const fz=L.fin?finisherFor(SESSIONS[L.sid],parseD(L.ds),L.ctx):null;
-    const fin=L.fin&&L.fin.skipped?{kind:L.fin.kind,skipped:true,note:L.fin.note||''}:L.fin&&(L.fin.score||L.fin.note||L.fin.kg)?{kind:L.fin.kind,score:L.fin.score,reps:L.fin.reps||'',note:L.fin.note,
+    const fin=L.fin&&L.fin.skipped?{kind:L.fin.kind,skipped:true,note:L.fin.note||''}:L.fin&&(L.fin.score||L.fin.note||L.fin.kg||L.fin.done)?{kind:L.fin.kind,done:true,score:L.fin.score,reps:L.fin.reps||'',note:L.fin.note,
       kg:L.fin.kg||undefined,txt:fz?finPlain(fz[L.ctx]):undefined}:null;
     const rec={date:L.ds,sid:L.sid,ctx:L.ctx,exercises:ex,finisher:fin,notes:L.notes||''};
     if(L.emom){ rec.style='emom'; if(L.clock)rec.clock=L.clock; }
@@ -2905,7 +2905,10 @@ function inlFinishHere(ds,sid,ctxId,p){
   const e=inlEx(ds,sid,ctxId,p); if(!e||!e.sets.some(t=>t.done))return;
   e.sets=e.sets.filter(t=>t.done); delete OPEN_EX[ds+'|'+sid+'|'+p]; save(); renderAll(); sheetRefresh();
 }
-function inlFin(ds,sid,ctxId,f,el){ const D=dayDraft(ds,sid,ctxId,true); if(!D.fin)return; D.fin[f]=el.value; save(); }
+function inlFin(ds,sid,ctxId,f,el){ const D=dayDraft(ds,sid,ctxId,true); if(!D.fin)return; D.fin[f]=el.value; if(f==='score'&&el.value)D.fin.done=true; save(); }
+// Done, with or without a score: it is logged with the session and the card shows ✓.
+function inlFinDone(ds,sid,ctxId){ const D=dayDraft(ds,sid,ctxId,true); if(!D.fin)return; D.fin.done=!D.fin.done; if(D.fin.done)D.fin.skipped=false; save(); renderAll(); sheetRefresh();
+  if(D.fin.done)toast('Finisher done — add your score if you have one'); }
 // The set lines for one exercise in the session view.
 function inlSets(e,ds,sid,ctxId,p){
   const A="'"+ds+"','"+sid+"','"+ctxId+"','"+p+"'";
@@ -2930,7 +2933,8 @@ function inlFinBoxes(D,ds,sid,ctxId,txt,isFin){
   if(isFin&&F.skipped)return '<div onclick="event.stopPropagation()" style="display:flex;align-items:center;gap:8px;margin-top:8px;"><span class="hintl" style="margin:0;flex:1;">Finisher skipped.</span>'+
     '<button class="xsw" onclick="inlFinSkip('+A+',false)">Undo</button></div>';
   const sug=((String(txt||'').match(/\(([^()]*?\d+(?:\.\d+)?) kg\)/)||[])[1]||'');
-  return '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;font-size:12px;color:var(--ink3);font-weight:600;text-align:center;">'+
+  return (isFin?'<div onclick="event.stopPropagation()" style="margin-top:8px;"><button class="chip'+(F.done?' active':'')+'" onclick="inlFinDone('+A+')">'+(F.done?'✓ Finisher done':'Mark finisher done')+'</button></div>':'')+
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;font-size:12px;color:var(--ink3);font-weight:600;text-align:center;">'+
     '<div>'+esc(T.lab)+'</div><div>'+(T.plus?'+ reps':'')+'</div><div>kg used</div></div>'+
     '<div onclick="event.stopPropagation()" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px;">'+
     '<input class="lgi" type="'+(T.text?'text':'number')+'" inputmode="numeric" value="'+esc(F.score||'')+'" placeholder="'+esc(T.ph||'')+'" oninput="inlFin('+A+',\'score\',this)">'+
@@ -3216,7 +3220,7 @@ function logSummary(x,kind){
   if(kind==='run'&&x.km!==undefined)return (x.km||0)+'km'+(x.paceSec?' at '+paceStr(x.paceSec)+' per km':'')+
     (x.notes?'<br>'+esc(x.notes):'');
   return (x.exercises||[]).map(e=>esc(e.name)+' — '+esc(setsSummary(e.sets,null,!BW_EX[e.name]&&exNeeds(e.name).length>0))).join('<br>')+
-    (x.finisher&&x.finisher.score?'<br>'+esc(x.finisher.kind)+' — '+esc(finScoreTxt(x.finisher)):'')+
+    (x.finisher&&x.finisher.score?'<br>'+esc(x.finisher.kind)+' — '+esc(finScoreTxt(x.finisher)):x.finisher&&x.finisher.skipped?'<br>Finisher skipped':x.finisher?'<br>'+esc(x.finisher.kind||'Finisher')+' — done ✓':'')+
     (x.notes?'<br>'+esc(x.notes):'');
 }
 function loggedBlock(ds,sid,kind){
@@ -5062,7 +5066,7 @@ function sessionBody(s,ctxId,d){
           '<button class="xlink" onclick="event.stopPropagation();openAddEx(\''+ds0+'\',\''+s.id+'\',\''+ctxId+'\')">+ Add an exercise</button>'; }
       const f=finisherFor(s,d,ctxId);
       if(f)body+='<div class="blab"><b>Finisher</b></div><div class="fin" onclick="this.classList.toggle(\'open\')"><div class="fin-top"><div class="fin-kind">'+esc(f.kind)+'</div>'+
-        '<div class="fin-dur">'+esc(f.dur)+' ▾</div></div><div class="fin-body">'+wodHtml(f[ctxId])+'</div>'+
+        '<div class="fin-dur">'+(P&&P.fin&&P.fin.done?'<span style="color:var(--green);font-weight:700;">✓ done</span> · ':'')+esc(f.dur)+' ▾</div></div><div class="fin-body">'+wodHtml(f[ctxId])+'</div>'+
         (f.capped?'<div class="fin-why" style="color:var(--accent);">Short session: stop at 6–8 minutes.</div>':'')+(P?inlFinBoxes(P,ds0,s.id,ctxId,f[ctxId],true):'')+
         (logFor(localDateStr(d),s.id)||ctxId==='bare'?'':'<button class="chip" style="margin-top:8px;padding:4px 8px;font-size:12px;" onclick="event.stopPropagation();openFinSwap(\''+localDateStr(d)+'\',\''+s.id+'\',\''+ctxId+'\')">'+(f.swapped?'Swapped · change':'Swap finisher')+'</button>')+
         '<div class="ex-more">'+
