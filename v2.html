@@ -634,10 +634,10 @@ const PAT_SCHEME={
   lateral:{full_gym:'3 × 12–20 @ RPE 9',limited_gym:'3 × 12–20 @ RPE 9',minimal:'3 × 15–25'}
 };
 // Rep ranges on the main schemes rotate by block too (same lifts, new stimulus).
-const SCHEME_ROT={
-  heavy:{full_gym:['4 × 4–6 @ RPE 8','5 × 4–6 @ RPE 8','4 × 5–7 @ RPE 8'],limited_gym:['4 × 6–8 @ RPE 8','5 × 5–7 @ RPE 8','4 × 8–10 @ RPE 8']},
-  volume:{full_gym:['3 × 8–12 @ RPE 9','4 × 10–12 @ RPE 9','3 × 12–15 @ RPE 9'],limited_gym:['3 × 10–12 @ RPE 9','4 × 12–15 @ RPE 9','3 × 15–20 @ RPE 9']},
-  upper:{full_gym:['3 × 8–12 @ RPE 9','4 × 6–10 @ RPE 9','3 × 12–15 @ RPE 9']}
+const SCHEME_ROT={   // fewer, harder sets: main lifts at most 4, everything else 3; the blocks change the reps, not the set count
+  heavy:{full_gym:['4 × 4–6 @ RPE 8','4 × 5–7 @ RPE 8','3 × 6–8 @ RPE 8'],limited_gym:['4 × 6–8 @ RPE 8','4 × 5–7 @ RPE 8','3 × 8–10 @ RPE 8']},
+  volume:{full_gym:['3 × 8–12 @ RPE 9','3 × 10–12 @ RPE 9','3 × 12–15 @ RPE 9'],limited_gym:['3 × 10–12 @ RPE 9','3 × 12–15 @ RPE 9','3 × 15–20 @ RPE 9']},
+  upper:{full_gym:['3 × 8–12 @ RPE 9','3 × 6–10 @ RPE 9','3 × 12–15 @ RPE 9']}
 };
 // ══ ROPE + BODYWEIGHT — a rope and the floor, nothing else (no bands, bar, step, table, anchor) ══
 // First entry of each list is the base; the lists rotate by block like any accessory.
@@ -1648,8 +1648,8 @@ function finScoreTxt(f){
   return (f.kind==='Ladder'?'reached '+f.score:f.score+(t.plus&&f.reps?'+'+f.reps:'')+t.unit)+kgT;
 }
 function blockRPE(){ const w=blockWeek();
-  return w===1?'Week 1 — leave 3 reps in reserve':w===2?'Week 2 — leave 2 reps in reserve':
-         w===3?'Week 3 — leave 1 rep in reserve':'Week 4 — feeling strong? Beat last week and push the top set.'; }
+  return w===1?'Week 1 — 2–3 reps in reserve, last set 1 short':w===2?'Week 2 — 2 reps in reserve, last set 1 short':
+         w===3?'Week 3 — 1 rep in reserve on every set':'Week 4 — feeling strong? Beat last week and push the top set.'; }
 
 // ══ SCHEDULER — pins win, the rest auto-place and slide forward ══
 function pins(){ if(!ST.pins[weekKey()])ST.pins[weekKey()]={}; return ST.pins[weekKey()]; }
