@@ -4273,6 +4273,9 @@ function applyImport(){
     toast('Backup restored');
   }catch(e){ toast('Import failed: '+e.message); }
 }
+// Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
+// Bump it with every change (date · that day's number).
+const APP_VERSION='16 Dec 2026 · 1';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -4476,7 +4479,7 @@ function syncDebug(){
   const sc=schedule(), P=ST.pins&&ST.pins[weekKey()], nm=id=>SESSIONS[id]?SESSIONS[id].label:id;
   const plan=DOW.map((d,i)=>[d+' '+localDateStr(dayDate(i)),(sc.slots[i]?nm(sc.slots[i].id):'Rest')+(sc.doubles[i]?' + '+nm(sc.doubles[i].id):''),CONTEXTS[DAY_CTX[i]]?CONTEXTS[DAY_CTX[i]].label:'']);
   const moves=P&&Object.keys(P).length?Object.keys(P).sort().map(k=>(k.charAt(0)==='d'?DOW[+k.slice(1)]+' (alongside)':DOW[+k])+': '+nm(P[k])).join(' · '):'none — automatic plan';
-  return [['Field','Value',''],['Sent',new Date().toLocaleString('en-GB'),''],['Week of',weekKey(),''],['Manual moves',moves,''],
+  return [['Field','Value',''],['Sent',new Date().toLocaleString('en-GB'),''],['App version',APP_VERSION,''],['Week of',weekKey(),''],['Manual moves',moves,''],
     ['Skipped this week',((ST.skips&&ST.skips[weekKey()])||[]).map(nm).join(', ')||'none',''],
     ['Sessions in progress',Object.keys(ST.drafts||{}).join(', ')||'none',''],['',''],['This week','Session','Kit']].concat(plan,
     [['',''],['Recent messages','','']],(ST.dbg||[]).slice().reverse().map(x=>[x[0],x[1],'']));
@@ -5282,7 +5285,8 @@ function renderTrip(){
       return '<div class="phase" style="background:'+p.bg+';color:'+p.fg+';'+(isNow?'':'opacity:.5;')+'">'+
         '<div class="phase-l">'+when+(isNow?' · now':'')+'</div>'+
         '<div class="phase-n">'+esc(p.label)+'</div><div class="phase-d">'+p.desc+'</div></div>'; }).join(''):'')+
-    '<div class="divider">Data</div>'+syncCard()+backupCard()+coachCard();
+    '<div class="divider">Data</div>'+syncCard()+backupCard()+coachCard()+
+    '<div class="sub" style="text-align:center;margin:16px 0 8px;">REPS version '+APP_VERSION+'</div>';
 }
 // ══ YOUR MAXES — what the suggested weights are built from; they update themselves ══
 const MAX_ROWS=[['squat','Back squat',''],['bench','Bench press',''],['deadlift','Trap bar deadlift',''],['rdl','Romanian deadlift',''],
