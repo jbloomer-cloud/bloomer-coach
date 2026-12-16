@@ -2314,6 +2314,23 @@ function freshLog(s,ds,sid,ctxId){
   }
   return L;
 }
+// An open session keeps the targets it was opened with — unless the plan has changed since. On load,
+// every exercise you have not touched yet (nothing ticked or typed) takes today's targets; ticked sets,
+// typed numbers, swaps and added exercises stay as they are.
+function refreshDrafts(){
+  const today=localDateStr(new Date()); let n=0;
+  Object.keys(ST.drafts||{}).forEach(k=>{ const D=ST.drafts[k];
+    if(!D||!D.ds||D.ds<today||D.kind!=='strength'||D.edit||!SESSIONS[D.sid]||logFor(D.ds,D.sid)||(D.unit||'kg')!==(ST.unit||'kg'))return;
+    let F; try{ F=freshLog(SESSIONS[D.sid],D.ds,D.sid,D.ctx); }catch(e){ return; }
+    (D.ex||[]).forEach(e=>{ if(e.added||!e.sets)return;
+      const blank=v=>v===''||v===undefined||v===null;
+      if(!e.sets.every(t=>!t.done&&blank(t.kg)&&blank(t.reps)))return;
+      const f=F.ex.filter(x=>x.pattern===e.pattern)[0]; if(!f||f.name!==e.name)return;
+      if(JSON.stringify(f.sets)===JSON.stringify(e.sets))return;
+      e.sets=f.sets; e.scheme=f.scheme; n++; }); });
+  if(n)save();
+  return n;
+}
 function fromExisting(x,s,ds,sid,ctxId){
   if(Array.isArray(x.exercises)&&!x.exercises.length&&x.finisher&&condWorkout(sid,parseD(ds)))
     return {ds:ds,sid:sid,ctx:x.ctx||ctxId,kind:'cond',notes:x.notes||'',ex:[],km:'',mins:'',secs:'',edit:true,
@@ -5358,6 +5375,7 @@ function renderAll(){
   const seg=currentSeg();
   renderChips(); renderToday(); renderWeek(); renderTrip(); renderProgress();
 }
+try{ refreshDrafts(); }catch(e){}
 try{ renderAll(); }catch(e){
   document.body.innerHTML='<div style="padding:40px;font-family:sans-serif;color:#221F20;">'+
     '<h2 style="margin-bottom:12px;">Startup error</h2><p style="margin-bottom:8px;">'+e.message+'</p>'+
