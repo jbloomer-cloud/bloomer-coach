@@ -3570,9 +3570,17 @@ function handTripRow(){
 // rewrites the result, so with hand mode off every one of them returns exactly v2.
 function exFor(p,ctxId,d){ return handEx(p,exForKit(p,ctxId,d),ctxId,d); }
 function exScheme(p,v,s,ctxId,d){ return handScheme(capScheme(exSchemeBase(p,v,s,ctxId,d),p,s,d),p); }
+// Erg calories in finishers: Strong (the default) is about 25% more than the written numbers —
+// 12 cal → 15, 15 → 19 — so each EMOM minute still ends with 15–25 s to spare. Standard keeps them.
+function ergCals(f){
+  if(!f||ST.ergLevel==='standard')return f; const o=Object.assign({},f);
+  Object.keys(CONTEXTS).concat(['bare']).forEach(k=>{ if(typeof o[k]==='string')o[k]=o[k].replace(/(\d+)(\s*cal\b)/g,(m,n,u)=>Math.round(parseInt(n)*1.25)+u); });
+  return o;
+}
+function setErgLevel(v){ ST.ergLevel=v; save(); renderAll(); toast(v==='standard'?'Erg calories as written':'Erg calories: strong (+25%)'); }
 function finisherFor(s,d,ctxId){
   const cap=s&&d?capFor(s,d):0; if(cap===30)return null;
-  let f=finisherForAll(s,d,ctxId);
+  let f=ergCals(finisherForAll(s,d,ctxId));
   // the heavy day is long already: its EMOM is 8 minutes, not 12
   if(f&&s&&s.id==='heavy'&&f.kind==='EMOM'&&!f.swapped){ f=Object.assign({},f,{dur:'8 min',of:8});
     Object.keys(CONTEXTS).concat(['bare']).forEach(k=>{ if(typeof f[k]==='string')f[k]=f[k].replace(/Repeat ×4/,'Repeat ×3').replace(/12 min/,'8 min'); }); }
@@ -4289,7 +4297,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 1';
+const APP_VERSION='18 Dec 2026 · 2';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -5290,6 +5298,8 @@ function renderTrip(){
         '<button class="chip'+(ST.d10?' active':'')+'" onclick="toggleD10()">'+(ST.d10?'On':'Off')+'</button>')+
       setRow('Finishers',ST.finFocus==='engine'?'Engine focus: rowing, ski, bike and erg couplets on the lift days. Swap finisher still offers everything.':'Mixed: a different style each week — machines, kettlebells, carries, couplets.',
         '<div class="chips" style="flex-shrink:0;">'+[['mixed','Mixed'],['engine','Engine']].map(o=>'<button class="chip'+((ST.finFocus||'mixed')===o[0]?' active':'')+'" onclick="setFinFocus(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>')+
+      setRow('Erg calories',ST.ergLevel==='standard'?'Standard: calories as written in the finishers.':'Strong: about 25% more than written (12 cal → 15), so each minute still ends with 15–25 s to spare.',
+        '<div class="chips" style="flex-shrink:0;">'+[['strong','Strong'],['standard','Standard']].map(o=>'<button class="chip'+((ST.ergLevel||'strong')===o[0]?' active':'')+'" onclick="setErgLevel(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>')+
       setRow('4th session',(ST.fourthPref||'rotate')==='rotate'?'With 4 lifts at a gym: Upper 2 → WOD → Complex, a different one each week. Change it on the day.':'With 4 lifts at a gym: '+FOURTH_LAB[ST.fourthPref]+' by default. Change it on the day.',
         '')+'<div class="chips" style="margin:-4px 0 8px;">'+[['rotate','Rotate']].concat(FOURTH_IDS.map(id=>[id,FOURTH_LAB[id]])).map(o=>'<button class="chip'+((ST.fourthPref||'rotate')===o[0]?' active':'')+'" style="padding:8px 12px;font-size:12px;" onclick="setFourthPref(\''+o[0]+'\')">'+o[1]+'</button>').join('')+'</div>'+
       handTripRow()+'</div>'+
