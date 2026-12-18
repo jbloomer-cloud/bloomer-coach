@@ -429,7 +429,7 @@ const PATTERNS={
   pull:{icon:'',label:'Pull',
     full_gym:{name:'Weighted pull-up',match:'same',note:'Full hang to chin over.'},
     limited_gym:{name:'Chest-supported DB row',match:'same',note:'Squeeze one second at the top.'},
-    minimal:{name:'Band row / towel row',match:'close',note:'Band round a post or towel in a door.'},
+    minimal:{name:'Band row',match:'close',note:'Band round a post, row to the ribs.'},
     travel:{name:'Backpack row',match:'min',note:'Loaded pack, hinge, row to ribs.'}},
   single_leg:{icon:'',label:'Single leg',
     full_gym:{name:'Walking lunge',match:'same',note:'Moderate DBs, full hip extension.'},
@@ -654,15 +654,15 @@ const BARE={
     {name:'Diamond push-up',note:'Hands together under the chest, elbows back.'},
     {name:'Tempo push-up',note:'4 seconds down, 1 second up.'}],
   // No bar: your legs are the weight. The rope goes round your feet and they resist the pull.
-  pull:[{name:'Rope row (legs resist)',sc:'4 × 8–10, 3 s each way — every rep hard',note:'Sit, knees bent, rope doubled round the soles of both feet, an end in each hand. Row the elbows back past your ribs while your legs push away against you. Your legs set the load, so make every rep a fight.'},
-    {name:'Single-arm rope row (legs resist)',sc:'4 × 8–10 each arm, 3 s each way',note:'Same set-up, one arm at a time — easier to make it really hard. Squeeze the shoulder blade back at the top.'},
-    {name:'Rope row, 5-s squeeze',sc:'4 × 6–8, 5 s hold at the top',note:'Same set-up. Hold each rep at the top for 5 s, pulling as hard as you can against your legs.'}],
+  pull:[{name:'Superman pull',sc:'4 × 10–12, 2 s squeeze at the top',note:'Face down, arms overhead. Lift chest and arms, pull the elbows down to the ribs, squeeze the shoulder blades, reach back out.'},
+    {name:'Prone Y-T-W raise',sc:'3 × 8 of each letter',note:'Face down, thumbs up: arms into a Y, then a T, then a W. Squeeze the upper back every time.'},
+    {name:'Superman pull, 5-s hold',sc:'4 × 6–8, 5 s hold',note:'As the superman pull, but hold each rep with the elbows at the ribs for 5 s.'}],
   single_leg:[{name:'Reverse lunge (bodyweight)',note:'Step back, back knee kisses the floor, drive up.'},
     {name:'Lateral lunge',note:'Sit into one hip, push back to centre.'},
     {name:'Split squat (floor)',note:'Fixed stance, straight down and up. Slow.'}],
   vpush:[{name:'Pike push-up (floor)',note:'Hips high, head between hands, elbows back.'},
     {name:'Pike push-up, slow lowering',note:'4 seconds down, push up fast.'}],
-  hpull:[{name:'Rope row iso hold',sc:'3 × 5 holds of 10 s, max effort',note:'Rope round your feet, elbows back at your sides. Pull as hard as you can against your legs for 10 s, rest 10 s — that is one hold.'},
+  hpull:[{name:'Superman hold',sc:'3 × 5 holds of 10 s',note:'Face down, chest and arms up, elbows pulled to the ribs. Hold 10 s, rest 10 s.'},
     {name:'Rope pull-apart hold',sc:'3 × 3 holds of 20 s',note:'Rope doubled, arms straight in front, pull hard as if to stretch it. Rear delts — the back of the shoulder.'},
     {name:'Reverse snow angel',sc:'3 × 10–15, slow',note:'Face down, arms hover and sweep from hips to overhead and back. Rear delts and mid-back.'},
     {name:'Prone Y-T-W raises',sc:'3 × 5 of each letter',note:'Face down, thumbs up: Y, T, W — squeeze each for 2 s.'}],
@@ -721,7 +721,7 @@ const PULL2={   // volume day: lats from the cable stack
   full_gym:[{name:'Lat pulldown',note:'Drive the elbows to the ribs, full stretch at the top.'},{name:'Neutral-grip lat pulldown',note:'V-handle or parallel grip, lean back slightly.'},
     {name:'Single-arm cable pulldown',sc:'3 × 10–12 each arm @ RPE 9',note:'One arm, big stretch at the top, elbow to the hip.'}],
   limited_gym:[{name:'DB pullover',note:'Across a bench, one DB, arms long — big lat stretch.'},{name:'Bent-over DB row',note:'Both arms, hinge to 45°.'}],
-  minimal:[{name:'Band pulldown',note:'Band over a high anchor, pull to the chest.'},{name:'Band row / towel row',note:'Band round a post or towel in a door.'}],
+  minimal:[{name:'Band pulldown',note:'Band over a high anchor, pull to the chest.'},{name:'Band row',note:'Band round a post, row to the ribs.'}],
   travel:[{name:'Backpack row',note:'Loaded pack, hinge, row to ribs.'}],
   bare:BARE.pull.slice(1).concat(BARE.pull.slice(0,1))};
 const PULL3={   // upper day: a second row — the lats get pull-ups and pulldowns on the other days, the mid-back needs rows.
@@ -829,16 +829,16 @@ const THIRD_OPTS=['upper','hybrid','complex','rope'];
 // about 10 minutes of skipping so it does not pile onto the running.
 const ROPE_WARM='Warm up: 2 min easy skipping, 10 squats, 10 push-ups. Part A is strength — rest as long as you need between sets. Part B is the scored part.';
 const ROPE_WHY='Part A keeps the muscle: push-ups close to failure, rows with your legs as the weight (pull-ups if you have found a bar), arms and abs. Part B is the fitness: skipping is about as hard on the heart as running. Skipping stays around 10 minutes so your calves and Achilles are not doubled up on top of the runs.';
-const ROPE_ROW='10 rope rows (legs resist — or 5–8 pull-ups with a bar)';
+const ROPE_ROW='10 superman pulls (or 5–8 pull-ups with a bar)';
 const ROPE_POOL=[
   {kind:'For time',dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Push-ups, max (stop 1–2 short) · '+ROPE_ROW+' · 30 s hollow hold<br><br>B — 5 rounds for time:<br>60 skips · 10 push-ups · 10 V-ups'},
   {kind:'EMOM',of:16,dur:'~28 min',text:'A — 3 rounds, rest 60 s:<br>Pike push-ups, max · 10 rope curls (leg resists) · sphinx push-ups, max<br><br>B — every minute for 16 min, alternating:<br>Odd — 45 s skipping<br>Even — 10 hand-release push-ups + 10 sit-ups'},
-  {kind:'AMRAP',dur:'~25 min',text:'A — 4 rounds, rest 60 s:<br>10 single-arm rope rows each arm (or 5–8 chin-ups with a bar) · archer push-ups, max each side (stop 1–2 short)<br><br>B — as many rounds as possible in 12 min:<br>50 skips · 8 diamond push-ups · 10 lying leg raises · 10 air squats'},
-  {kind:'Intervals',dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Tempo push-ups, max (4 s down) · 5 rope row holds of 10 s, max effort · 10 dead bugs each side<br><br>B — two Tabatas, 1 min between (20 s on · 10 s off × 8):<br>1 — skipping<br>2 — push-ups'},
+  {kind:'AMRAP',dur:'~25 min',text:'A — 4 rounds, rest 60 s:<br>12 superman pulls (or 5–8 chin-ups with a bar) · archer push-ups, max each side (stop 1–2 short)<br><br>B — as many rounds as possible in 12 min:<br>50 skips · 8 diamond push-ups · 10 lying leg raises · 10 air squats'},
+  {kind:'Intervals',dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Tempo push-ups, max (4 s down) · 5 superman holds of 10 s · 10 dead bugs each side<br><br>B — two Tabatas, 1 min between (20 s on · 10 s off × 8):<br>1 — skipping<br>2 — push-ups'},
   {kind:'Ladder',dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Pike push-ups, max · '+ROPE_ROW+' · 30 s side plank each side<br><br>B — ladder, as far as you get in 10 min:<br>1 burpee + 1 push-up + 20 skips, then 2 + 2 + 20, 3 + 3 + 20 …'},
   {kind:'For time',dur:'~30 min',text:'A — 3 rounds, rest 60 s:<br>Close-grip push-ups, max · 8 rope curls + 8 rope hammer curls (leg resists) · 12 V-ups<br><br>B — chipper, for time:<br>200 skips · 30 push-ups · 30 sit-ups · 150 skips · 20 diamond push-ups · 20 leg raises · 100 skips'},
-  {kind:'EMOM',of:12,dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Pause push-ups, max · 10 rope rows with a 5-s squeeze (or pull-ups with a bar) · 20 hollow rocks<br><br>B — every minute for 12 min, alternating:<br>Odd — 30 s double-under practice (or 50 fast singles)<br>Even — 12 push-ups + 8 V-ups'},
-  {kind:'Intervals',dur:'~28 min',text:'A — 3 rounds, rest 60 s:<br>Push-ups, max · 10 single-arm rope rows each arm · sphinx push-ups, max · 30 s hollow hold<br><br>B — 6 rounds:<br>1 min hard skipping · 1 min easy (walk)<br>Then 3 × 20 plank shoulder taps'}
+  {kind:'EMOM',of:12,dur:'~25 min',text:'A — 3 rounds, rest 60 s:<br>Pause push-ups, max · 10 superman pulls with a 5-s hold (or pull-ups with a bar) · 20 hollow rocks<br><br>B — every minute for 12 min, alternating:<br>Odd — 30 s double-under practice (or 50 fast singles)<br>Even — 12 push-ups + 8 V-ups'},
+  {kind:'Intervals',dur:'~28 min',text:'A — 3 rounds, rest 60 s:<br>Push-ups, max · 12 superman pulls · sphinx push-ups, max · 30 s hollow hold<br><br>B — 6 rounds:<br>1 min hard skipping · 1 min easy (walk)<br>Then 3 × 20 plank shoulder taps'}
 ];
 
 // Phases are worked out from your MAIN race (ST.races), not fixed dates:
@@ -1289,7 +1289,7 @@ function haveKit(ctxId,d){ const miss=missingAt(d), have=(CTX_KIT[ctxId]||[]).fi
   if(BAR_CTX.indexOf(ctxId)>-1)foundAt(d).forEach(k=>{ if(have.indexOf(k)<0)have.push(k); });
   return have; }
 function hasBar(ctxId,d){ return BAR_CTX.indexOf(ctxId)>-1&&haveKit(ctxId,d).indexOf('pullup')>-1; }
-// With a bar found, real pulling replaces the rope rows, and abs move to the bar.
+// With a bar found, real pulling replaces the superman pulls, and abs move to the bar.
 const BAR_OPT={
   pull:[{name:'Pull-up',sc:'4 × 5–10 · fewer than 5? slow 5-s lowerings',note:'Full hang to chin over the bar. Cannot get 5 yet? Jump to the top and lower for 5 s.'},
     {name:'Chin-up',sc:'4 × 5–10 · fewer than 5? slow 5-s lowerings',note:'Palms facing you, full hang to chin over. Hits the biceps hard too.'}],
@@ -2273,7 +2273,7 @@ Object.assign(EST,{
   'Chest-supported rear delt fly':{db:1,f:[['bench',.07]]},'Cable kickback':{f:[['bench',.1]]},'DB kickback':{db:1,f:[['bench',.08]]},'EZ-bar skull crusher':{f:[['bench',.35]]},'Close-grip bench press':{f:[['bench',.88]]}
 });
 // Bodyweight lifts: no weight to suggest, a rule for when to add one instead.
-const BW_EX={'Suspension trainer row':'Top of the range on every set → walk the feet further forward.','Suspension trainer push-up':'Top of the range on every set → feet on a bench.',
+const BW_EX={'Superman pull':'Top of the range on every set → hold each rep 2 s longer.','Superman hold':'Top of the range → 15 s holds.','Suspension trainer row':'Top of the range on every set → walk the feet further forward.','Suspension trainer push-up':'Top of the range on every set → feet on a bench.',
   'Suspension trainer fly':'Top of the range on every set → walk the feet further back.','Dip':'Top of the range on every set → add 2.5 kg on a belt.','Decline sit-up':'Top of the range on every set → hold a plate at the chest.',
   'Roman chair knee raise':'Top of the range on every set → straight legs.','Glute ham raise':'Top of the range on every set → hold a plate at the chest.','Neutral-grip pull-up':'Top of the range on every set → add 2.5 kg on a belt.','Pull-up':'Top of the range on every set → add 2.5 kg on a belt.','Chin-up':'Top of the range on every set → add 2.5 kg on a belt.',
   'Hanging leg raise':'Top of the range on every set → slow the lowering to 4 s, then hold a light DB between the feet.',
@@ -2440,7 +2440,7 @@ const SWAP_LIB_RAW={
     ['Single-arm cable pulldown','cable',1,'One arm, big stretch at the top.'],['Assisted pull-up machine','cable',2,'Knees on the pad, full range.'],
     ['Straight-arm pulldown','cable',1,'Arms long, pull the bar to the thighs.'],['Chest-supported DB row','db bench',1,'Chest on an incline bench.'],
     ['Bent-over DB row','db',1,'Both arms, hinge to 45°.'],['DB pullover','db bench',3,'Across a bench, one DB, big lat stretch.'],['Neutral-grip pull-up','pullup',2,'Parallel handles, full hang.'],
-    ['Band pulldown','',1,'Band over a high anchor.'],['Rope row (legs resist)','',1,'Rope round your feet, legs are the weight.']],
+    ['Band pulldown','',1,'Band over a high anchor.'],['Superman pull','',1,'Face down, pull the elbows to the ribs, squeeze.']],
   hpull:[['Seated cable row','cable',1,'Chest up, elbows past the ribs.'],['Machine chest-supported row','cable',1,'Chest on the pad, neutral handles, squeeze at the back. Strict and easy on the low back.'],['Hydraulic T-bar row','cable',2,'Standing, chest up, pull to the sternum. Hydraulic: log the dial setting in the kg box.'],['Machine row','cable',1,'Chest on the pad, squeeze at the back.'],
     ['Chest-supported DB row','db bench',1,'Chest on an incline bench.'],['Bent-over DB row','db',1,'Both arms, hinge to 45°.'],
     ['Barbell row','barbell',2,'Hinge to 45°, row to the belly.'],['T-bar row','barbell',2,'Chest up, pull to the sternum.'],
@@ -2626,7 +2626,7 @@ function moveKind(n){ n=String(n||'');
     /pulldown|pull-up|chin-up|pullover/i.test(n)?'vpull':/leg curl|glute ham/i.test(n)?'legcurl':
     /RDL|romanian|deadlift|good morning|stiff-leg|pull-through/i.test(n)?'hinge':/hip thrust|glute bridge|kickback|back extension|reverse hyper|swing/i.test(n)?'hipext':/lunge|split|step-up/i.test(n)?'lunge':/squat|leg press/i.test(n)?'squat':
     /carry|pallof|woodchop|cable lift|plank|dead bug/i.test(n)?'trunk':/press|push-up|\bdips?\b/i.test(n)?'press':muscleOf(n); }
-const FALLBACK_RX=/\bband\b|backpack|rope row|legs resist|pike push-up|incline push-up|bodyweight/i;
+const FALLBACK_RX=/\bband\b|backpack|rope row|superman|legs resist|pike push-up|incline push-up|bodyweight/i;
 function swapTiers(p,ctxId,d,sid){
   const plan=exFor(p,ctxId,d), cur=exForDay(p,ctxId,d,sid), have=haveKit(ctxId,d);
   const fits=n=>{ const i=exInfo(n); return exNeeds(n).every(k=>have.indexOf(k)>-1)&&!(i&&i.ctx&&i.ctx.indexOf(ctxId)<0); };
@@ -3306,7 +3306,7 @@ const H_={
   nincl:{name:'Neutral-grip incline DB press',needs:['db','bench'],note:'30–45°, palms facing. Light. Stop if holding the dumbbell presses the scar.'},
   bandchest:{name:'Band chest press',ctx:['minimal','travel'],note:'Band round your upper back, press straight out. Wrap the band over the fingers, not across the palm.'},
   // Rope-only: there is no honest way to press without your palms, so the slot goes to pulling.
-  ropechest:{name:'Single-arm rope row (legs resist)',sc:'3 × 8–10 each arm, 3 s each way',note:'With only a rope there is no real way to press without your palms, so this slot goes to extra pulling until stage 2. Same set-up as the rope row, one arm at a time.'},
+  ropechest:{name:'Prone Y-T-W raise',sc:'3 × 8 of each letter',note:'Face down, thumbs up: arms into a Y, then a T, then a W. Squeeze the upper back every time.'},
   inclpu:{name:'Incline push-up on fists or handles',sc:'3 × 6–12, stop 3 short',note:'Hands on a bench or bed, on fists or DB handles so the palm stays off the surface. Stop if the scar complains.'},
   pecdeck:{name:'Pec deck',needs:['cable'],sc:'3 × 12–15 @ RPE 9',note:'Pads on the forearms — the palm takes nothing. Slow 3 s back into the stretch, pause; last set, finish with half-reps in the stretch.'},
   cuffmid:{name:'Cuffed cable fly',needs:['cable'],sc:'3 × 12–15 @ RPE 9',note:'Ankle cuff round the forearm just below the elbow — the hand does nothing. Cables at shoulder height, 3 s back into the stretch, pause, hug round. Last set: half-reps in the stretch.'},
@@ -3335,7 +3335,7 @@ const H_={
   csrow:{name:'Chest-supported DB row',needs:['db','bench'],note:'Chest on an incline bench, so no hand goes on the bench. First set light as a grip check.'},
   borow:{name:'Bent-over DB row',needs:['db'],note:'Both arms, hinge to 45° — no hand on a bench. First set light as a grip check.'},
   bandrow:{name:'Band row',ctx:['minimal','travel'],note:'Band round a post, row to the ribs. Over the fingers, not across the palm.'},
-  roperow:{name:'Rope row (legs resist)',sc:'4 × 8–10, 3 s each way',note:'Sit, rope doubled round both feet, ends wrapped round the fingers. Row the elbows back while your legs push away.'},
+  roperow:{name:'Superman pull',sc:'4 × 10–12, 2 s squeeze at the top',note:'Face down, arms overhead. Lift chest and arms, pull the elbows down to the ribs, squeeze the shoulder blades, reach back out.'},
   npulldown:{name:'Neutral-grip lat pulldown',needs:['cable'],note:'V-handle or parallel grip — easy on the hand. First set light as a grip check.'},
   sapull:{name:'Straight-arm pulldown',needs:['cable'],note:'Rope or bar, arms long, pull to the thighs. Lats without hanging.'},
   pullup:{name:'Pull-up',needs:['pullup'],sc:'3 × 3–8',note:'Bodyweight only. If hanging presses the scar, go back to the pulldown.'},
@@ -3423,7 +3423,7 @@ function handText(t,ctxId){
     [/push-ups? on the bells/gi,ps===1?(full?'machine chest press':'bent-over DB row'):'DB floor press'],
     [/pike push-ups?(?:, slow lowering)?/gi,ps===1?(full?'cable lateral raises':gym?'DB lateral raises':'prone Y raises'):gym?'neutral-grip DB shoulder presses':'prone Y raises'],
     [/(?:sphinx|diamond|close-grip) push-ups?/gi,ps===1?(full?'rope pushdowns':gym?'DB kickbacks':band?'band triceps pushdowns':'reverse snow angels'):gym?'DB skull crushers':band?'band triceps pushdowns':'reverse snow angels'],
-    [/(?:hand-release |pause |tempo |archer |incline )?push-ups?(?!s? on fists)/gi,ps===1?(full?'machine chest presses':gym?'bent-over DB rows':band?'band chest presses':'rope rows (legs resist)'):'incline push-ups on fists or handles'],
+    [/(?:hand-release |pause |tempo |archer |incline )?push-ups?(?!s? on fists)/gi,ps===1?(full?'machine chest presses':gym?'bent-over DB rows':band?'band chest presses':'superman pulls'):'incline push-ups on fists or handles'],
     [/wall[- ]ball(?: shots|s)?/gi,'DB thrusters'],
     [/barbell thrusters/gi,ps===1?'DB squats (DBs at your sides)':st===1?'DB thrusters':null],
     [/DB thrusters/gi,ps===1?'DB squats (DBs at your sides)':null],
@@ -3436,7 +3436,7 @@ function handText(t,ctxId){
     [/plank shoulder taps/gi,'dead bugs'],
     [/renegade rows/gi,'bent-over DB rows'],
     [/hanging (?:knee|leg) raises?/gi,'lying leg raises'],
-    [/(?:strict )?(?:pull|chin)-ups?/gi,st===1?(gym?'bent-over DB rows':'rope rows (legs resist)'):null]
+    [/(?:strict )?(?:pull|chin)-ups?/gi,st===1?(gym?'bent-over DB rows':'superman pulls'):null]
   ];
   let out=String(t);
   R.forEach(r=>{ if(r[1]===null)return;
@@ -3656,17 +3656,17 @@ const WODS=[
 ].concat(ROPE_POOL.map((w,i)=>({id:'rope'+(i+1),name:ROPE_NAMES[i],group:'rope',kind:w.kind,of:w.of,dur:w.dur,needs:[],rope:true,upper:true,text:w.text}))).concat([
   // Upper body + abs with no kit (the rope is only used as a strap for rows and curls)
   {id:'pushpyr',name:'Push-up pyramid',group:'upper',kind:'For time',dur:'~15 min',needs:[],upper:true,
-   text:'For time:<br>Push-ups 1, 2, 3 … up to 10, then back down to 1 (100 total)<br>After every rung: 5 rope rows (legs resist) — or 2 pull-ups with a bar'},
+   text:'For time:<br>Push-ups 1, 2, 3 … up to 10, then back down to 1 (100 total)<br>After every rung: 5 superman pulls — or 2 pull-ups with a bar'},
   {id:'armblast',name:'Arm blaster',group:'upper',kind:'Complex',dur:'~15 min',needs:[],upper:true,
    text:'4 rounds, 60 s rest between rounds:<br>10 rope curls (leg resists) · sphinx push-ups, max · 10 rope hammer curls · diamond push-ups, max<br>Every set stops 1–2 reps short of failure.'},
   {id:'shoulders',name:'Shoulder builder',group:'upper',kind:'Complex',dur:'~15 min',needs:[],upper:true,
    text:'4 rounds, 60 s rest between rounds:<br>Pike push-ups, max (3 s down) · 3 rope lateral raise holds of 20 s · 15 reverse snow angels'},
   {id:'backnobar',name:'Back attack — no bar',group:'upper',kind:'Complex',dur:'~15 min',needs:[],upper:true,
-   text:'5 rounds, 45 s rest between rounds:<br>10 single-arm rope rows each arm (legs resist) · 5 rope row holds of 10 s · 5 each of prone Y-T-W raises'},
+   text:'5 rounds, 45 s rest between rounds:<br>12 superman pulls · 5 superman holds of 10 s · 5 each of prone Y-T-W raises'},
   {id:'backbar',name:'Back attack — bar',group:'upper',kind:'EMOM',of:12,dur:'~15 min',needs:['pullup'],upper:true,
    text:'Every minute for 12 min, alternating:<br>Odd — 3–6 pull-ups<br>Even — 3–6 chin-ups<br>Then 3 dead hangs, as long as you can hold'},
   {id:'upper300',name:'Upper 300',group:'upper',kind:'For time',dur:'~25 min',needs:[],upper:true,
-   text:'For time:<br>100 push-ups · 100 rope rows (legs resist — or 50 pull-ups with a bar) · 100 sit-ups<br>Split however you need — 10 rounds of 10 / 10 / 10 works.'},
+   text:'For time:<br>100 push-ups · 100 superman pulls (or 50 pull-ups with a bar) · 100 sit-ups<br>Split however you need — 10 rounds of 10 / 10 / 10 works.'},
   {id:'abs10',name:'Abs 10',group:'upper',kind:'EMOM',of:10,dur:'10 min',needs:[],upper:true,
    text:'Every minute for 10 min, alternating:<br>Odd — 30 s hollow hold<br>Even — 10 V-ups + 10 bicycle crunches each side<br>Bolt it onto the end of a run.'}
 ]).concat([
@@ -3692,18 +3692,18 @@ const WODS=[
    text:'For time, 21-15-9:<br>Deadlifts (102 kg / 225 lb) · handstand push-ups (or pike push-ups)'}
 ]);
 // ══ ROPE + BODYWEIGHT SESSIONS — full sessions for travel, by time: 40, 30, 20 and 10 minutes.
-// Strength first (push-ups close to failure, rope rows, legs, core), then skipping and burpees. ══
+// Strength first (push-ups close to failure, superman pulls, legs, core), then skipping and burpees. ══
 const BW_SESS=[
   {id:'bw40a',name:'Upper + engine',focus:'upper',mins:40,kind:'Session',dur:'40 min',
-   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — 4 rounds, rest 60 s: max push-ups (stop 1 short) · 12 rope rows (legs resist) · 30 s hollow hold<br>B — 3 rounds: 10 pike push-ups · 12 split squats each leg · 15 sit-ups<br>C — EMOM 10: odd 50 skips · even 8 burpees<br>Finish: 2 × 30 s side plank each side'},
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — 4 rounds, rest 60 s: max push-ups (stop 1 short) · 12 superman pulls · 30 s hollow hold<br>B — 3 rounds: 10 pike push-ups · 12 split squats each leg · 15 sit-ups<br>C — EMOM 10: odd 50 skips · even 8 burpees<br>Finish: 2 × 30 s side plank each side'},
   {id:'bw40b',name:'Legs + lungs',focus:'legs',mins:40,kind:'Session',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 lunges<br>A — 4 rounds, rest 60 s: 15 squat jumps · 12 split squats each leg, 3 s down · 20 walking lunges<br>B — 3 rounds: 20 sit-ups · 15 single-leg glute bridges each side · 30 s plank<br>C — two Tabatas, 1 min between (20 s on · 10 s off × 8): skipping, then air squats<br>Finish: 2 min easy skipping'},
   {id:'bw40c',name:'Full-body chipper',focus:'full',mins:40,kind:'For time',dur:'40 min',
-   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>Chipper for time, 30 min cap:<br>200 skips · 50 air squats · 40 push-ups · 30 rope rows · 40 walking lunges · 30 V-ups · 200 skips<br>Finish: 3 × 30 s hollow hold'},
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>Chipper for time, 30 min cap:<br>200 skips · 50 air squats · 40 push-ups · 30 superman pulls · 40 walking lunges · 30 V-ups · 200 skips<br>Finish: 3 × 30 s hollow hold'},
   {id:'bw30a',name:'Push + core ladder',focus:'upper',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — ladder, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 10 sit-ups after every rung<br>B — EMOM 10: odd 40 skips · even 10 V-ups<br>Finish: 2 × 30 s side plank each side'},
   {id:'bw30b',name:'Pull + legs',focus:'legs',mins:30,kind:'Session',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 4 rounds, rest 60 s: 12 rope rows, 2 s squeeze · 15 squat jumps · 12 reverse lunges each leg<br>B — 12 min, as many rounds as possible: 50 skips · 10 burpees · 15 sit-ups'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 4 rounds, rest 60 s: 12 superman pulls, 2 s squeeze · 15 squat jumps · 12 reverse lunges each leg<br>B — 12 min, as many rounds as possible: 50 skips · 10 burpees · 15 sit-ups'},
   {id:'bw30c',name:'Rope intervals + abs',focus:'full',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping<br>A — 10 rounds: 40 s fast skipping · 20 s rest<br>B — 3 rounds: 15 leg raises · 20 bicycle crunches · 30 s hollow hold · 12 push-ups'},
   {id:'bw20a',name:'EMOM 20',cycle:true,focus:'legs',mins:20,kind:'EMOM',of:20,dur:'20 min',
@@ -3711,46 +3711,46 @@ const BW_SESS=[
   {id:'bw20b',name:'Chipper 20',cycle:true,focus:'full',mins:20,kind:'For time',dur:'20 min',
    text:'For time, 20 min cap:<br>150 skips · 40 air squats · 30 sit-ups · 20 push-ups · 40 walking lunges · 150 skips'},
   {id:'bw20c',name:'Upper burner',cycle:true,focus:'upper',mins:20,kind:'AMRAP',dur:'20 min',
-   text:'20 min, as many rounds as possible:<br>10 push-ups · 10 rope rows (legs resist) · 50 skips · 10 V-ups'},
+   text:'20 min, as many rounds as possible:<br>10 push-ups · 10 superman pulls · 50 skips · 10 V-ups'},
   {id:'bw40d',name:'Push-pull pyramid',focus:'upper',mins:40,kind:'Session',dur:'40 min',
-   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — pyramid, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 6 rope rows after every rung<br>B — 3 rounds: 10 pike push-ups · 30 s hollow hold · 15 sit-ups<br>C — Tabata (20 s on · 10 s off × 8): skipping<br>Finish: 2 × 30 s side plank each side'},
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — pyramid, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 6 superman pulls after every rung<br>B — 3 rounds: 10 pike push-ups · 30 s hollow hold · 15 sit-ups<br>C — Tabata (20 s on · 10 s off × 8): skipping<br>Finish: 2 × 30 s side plank each side'},
   {id:'bw40e',name:'Legs + rope EMOM',focus:'legs',mins:40,kind:'Session',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 lunges<br>A — 5 rounds, rest 60 s: 20 air squats · 12 reverse lunges each leg · 15 single-leg glute bridges each side<br>B — EMOM 10: odd 15 squat jumps · even 50 skips<br>C — 3 rounds: 20 sit-ups · 30 s plank'},
   {id:'bw40f',name:'EMOM 30 + core',focus:'full',mins:40,kind:'EMOM',dur:'40 min',
-   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — EMOM 30, 6 rounds of: min 1 — 50 skips · min 2 — 12 push-ups · min 3 — 15 air squats · min 4 — 12 rope rows · min 5 — 30 s plank<br>B — 3 rounds: 15 V-ups · 30 s hollow hold'},
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — EMOM 30, 6 rounds of: min 1 — 50 skips · min 2 — 12 push-ups · min 3 — 15 air squats · min 4 — 12 superman pulls · min 5 — 30 s plank<br>B — 3 rounds: 15 V-ups · 30 s hollow hold'},
   {id:'bw30d',name:'Push-pull EMOM + abs',focus:'upper',mins:30,kind:'Session',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — EMOM 16: odd 12 push-ups · even 12 rope rows<br>B — 3 rounds: 15 V-ups · 30 s hollow hold · 20 bicycle crunches'},
+   text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — EMOM 16: odd 12 push-ups · even 12 superman pulls<br>B — 3 rounds: 15 V-ups · 30 s hollow hold · 20 bicycle crunches'},
   {id:'bw30e',name:'Squat ladder',focus:'legs',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — ladder: air squats 10-20-30-40-30-20-10, 50 skips between rungs<br>B — 3 rounds: 12 split squats each leg · 20 sit-ups'},
   {id:'bw30f',name:'AMRAP 20 + core',focus:'full',mins:30,kind:'AMRAP',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 20 min, as many rounds as possible: 50 skips · 10 push-ups · 15 air squats · 10 rope rows · 10 sit-ups<br>Finish: 2 × 30 s side plank each side'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 20 min, as many rounds as possible: 50 skips · 10 push-ups · 15 air squats · 10 superman pulls · 10 sit-ups<br>Finish: 2 × 30 s side plank each side'},
   // One format each — the cycle that runs on rope + bodyweight days: EMOM, ladder, chipper or AMRAP.
   {id:'bwe40u',name:'Upper EMOM 36',focus:'upper',cycle:true,mins:40,kind:'EMOM',of:36,dur:'40 min',
-   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 36, 9 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 rope rows (legs resist)<br>Min 3 — 40 skips<br>Min 4 — 12 V-ups'},
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 36, 9 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 superman pulls<br>Min 3 — 40 skips<br>Min 4 — 12 V-ups'},
   {id:'bwl40u',name:'Push-pull ladder',focus:'upper',cycle:true,mins:40,kind:'Ladder',dur:'40 min',
-   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 35 min cap:<br>Push-ups 2-4-6-8-10-12-14, then back down to 2<br>The same number of rope rows after every rung<br>50 skips between rungs'},
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 35 min cap:<br>Push-ups 2-4-6-8-10-12-14, then back down to 2<br>The same number of superman pulls after every rung<br>50 skips between rungs'},
   {id:'bwe40l',name:'Legs EMOM 36',focus:'legs',cycle:true,mins:40,kind:'EMOM',of:36,dur:'40 min',
    text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 36, 9 rounds of:<br>Min 1 — 15 air squats<br>Min 2 — 10 reverse lunges each leg<br>Min 3 — 40 skips<br>Min 4 — 20 sit-ups'},
   {id:'bwl40l',name:'Squat ladder 40',focus:'legs',cycle:true,mins:40,kind:'Ladder',dur:'40 min',
    text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 35 min cap:<br>Air squats 10-20-30-40-50, then back down to 10<br>After every rung: 60 skips · 10 sit-ups'},
   {id:'bwc40',name:'Chipper 40',focus:'full',cycle:true,mins:40,kind:'For time',dur:'40 min',
-   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>For time, 35 min cap:<br>300 skips · 50 air squats · 40 push-ups · 40 sit-ups · 30 rope rows · 40 walking lunges · 30 V-ups · 300 skips'},
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>For time, 35 min cap:<br>300 skips · 50 air squats · 40 push-ups · 40 sit-ups · 30 superman pulls · 40 walking lunges · 30 V-ups · 300 skips'},
   {id:'bwa40',name:'AMRAP 35',focus:'full',cycle:true,mins:40,kind:'AMRAP',dur:'40 min',
-   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>35 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 rope rows · 15 sit-ups'},
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>35 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 superman pulls · 15 sit-ups'},
   {id:'bwe30u',name:'Upper EMOM 28',focus:'upper',cycle:true,mins:30,kind:'EMOM',of:28,dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 28, 7 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 rope rows (legs resist)<br>Min 3 — 40 skips<br>Min 4 — 30 s hollow hold'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 28, 7 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 superman pulls<br>Min 3 — 40 skips<br>Min 4 — 30 s hollow hold'},
   {id:'bwl30u',name:'Push-pull ladder 30',focus:'upper',cycle:true,mins:30,kind:'Ladder',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 25 min cap:<br>Push-ups 2-4-6-8-10-12, then back down to 2<br>The same number of rope rows after every rung<br>40 skips between rungs'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 25 min cap:<br>Push-ups 2-4-6-8-10-12, then back down to 2<br>The same number of superman pulls after every rung<br>40 skips between rungs'},
   {id:'bwe30l',name:'Legs EMOM 28',focus:'legs',cycle:true,mins:30,kind:'EMOM',of:28,dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 28, 7 rounds of:<br>Min 1 — 15 air squats<br>Min 2 — 10 reverse lunges each leg<br>Min 3 — 40 skips<br>Min 4 — 20 sit-ups'},
   {id:'bwl30l',name:'Squat ladder 30',focus:'legs',cycle:true,mins:30,kind:'Ladder',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 25 min cap:<br>Air squats 10-20-30-40, then back down to 10<br>After every rung: 50 skips · 10 sit-ups'},
   {id:'bwc30',name:'Chipper 30',focus:'full',cycle:true,mins:30,kind:'For time',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>For time, 25 min cap:<br>200 skips · 40 air squats · 30 push-ups · 30 sit-ups · 20 rope rows · 30 walking lunges · 200 skips'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>For time, 25 min cap:<br>200 skips · 40 air squats · 30 push-ups · 30 sit-ups · 20 superman pulls · 30 walking lunges · 200 skips'},
   {id:'bwa30',name:'AMRAP 25',focus:'full',cycle:true,mins:30,kind:'AMRAP',dur:'30 min',
-   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>25 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 rope rows · 10 sit-ups'},
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>25 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 superman pulls · 10 sit-ups'},
   {id:'bwl20u',name:'Upper ladder 20',focus:'upper',cycle:true,mins:20,kind:'Ladder',dur:'20 min',
-   text:'Warm-up, 2 min: easy skipping<br>Ladder, 18 min cap:<br>Push-ups 2-4-6-8-10, then back down to 2<br>The same number of rope rows after every rung · 30 skips between rungs'},
+   text:'Warm-up, 2 min: easy skipping<br>Ladder, 18 min cap:<br>Push-ups 2-4-6-8-10, then back down to 2<br>The same number of superman pulls after every rung · 30 skips between rungs'},
   {id:'bw10a',name:'Ten-minute EMOM',cycle:true,focus:'upper',mins:10,kind:'EMOM',of:10,dur:'10 min',
    text:'Every minute for 10 minutes:<br>Odd — 40 skips<br>Even — 10 push-ups + 10 sit-ups'},
   {id:'bw10b',name:'Ladder 10',cycle:true,focus:'legs',mins:10,kind:'AMRAP',dur:'10 min',
@@ -3896,7 +3896,7 @@ function toggleBar(ds){
   if(leg){ if(next.length)leg.found=next; else delete leg.found; } else ST.kitFound=next;
   save(); renderAll();
   if(document.getElementById('sheet').classList.contains('open')){ for(let i=0;i<7;i++)if(localDateStr(dayDate(i))===ds){ openDay(i); break; } }
-  toast(had?'No bar — back to rope rows':'Bar found — pull-ups it is'+(leg?' in '+leg.place:''));
+  toast(had?'No bar — back to superman pulls':'Bar found — pull-ups it is'+(leg?' in '+leg.place:''));
 }
 function renderKit(){
   const K=KITCTX, leg=kitTarget(K.ds), miss=missingAt(parseD(K.ds)), items=CTX_KIT[K.ctx]||[];
@@ -4353,7 +4353,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 5';
+const APP_VERSION='18 Dec 2026 · 6';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -4457,7 +4457,7 @@ const MUSCLE_RX=[[/glute kickback|reverse hyper|glute ham|pull-through/i,'Glutes
   [/triceps|pushdown|skull|kickback|\bdips?\b|JM press|EZ-bar extension|cross-body extension|close-grip bench|diamond push-up/i,'Triceps'],[/leg curl|romanian|RDL|deadlift|hip thrust|glute|back extension|good morning|swing/i,'Glutes & hamstrings'],
   [/curl/i,'Biceps'],[/calf/i,'Calves'],[/lateral lunge/i,'Quads'],
   [/lateral|y-raise|front raise|shoulder press|overhead press|seated barbell press|half-kneeling DB press|pike push-up|arnold|landmine press|upright row|rear delt|face pull|reverse pec|pull-apart|prone/i,'Shoulders'],
-  [/row|pulldown|pull-up|chin-up|pullover/i,'Back'],[/bench|chest|fly|pec|crossover|cable press|push-up|floor press|incline/i,'Chest'],
+  [/row|pulldown|pull-up|chin-up|pullover|superman/i,'Back'],[/bench|chest|fly|pec|crossover|cable press|push-up|floor press|incline/i,'Chest'],
   [/squat|lunge|leg press|leg extension|step-up|split/i,'Quads'],[/plank|dead bug|pallof|raise|hollow|v-up|woodchop|cable lift|carry/i,'Core']];
 const MUSCLES=['Chest','Back','Shoulders','Biceps','Triceps','Quads','Glutes & hamstrings','Calves','Core'];
 function muscleOf(name){ const r=MUSCLE_RX.filter(x=>x[0].test(name))[0]; return r?r[1]:'Other'; }
@@ -4871,6 +4871,7 @@ CUES.unshift(
   [/DB floor fly|suspension trainer fly/i,cueFor('DB fly')],[/suspension trainer row|single-arm cable row|cable high row/i,cueFor('Seated cable row')],
   [/cable cross-body extension/i,cueFor('Overhead cable triceps extension')],[/cable lift/i,cueFor('Cable woodchop')],[/cable RDL/i,cueFor('Romanian deadlift')],
   [/glute kickback/i,{s:'Ankle cuff on a low cable, hands on the frame, slight hinge.',c:['Kick back and up from the hip','Squeeze the glute for one second','Do not arch the low back'],f:'Swinging the leg with the low back',x:'Lighter; slower; smaller range',h:''}],[/overhead EZ-bar extension|JM press/i,cueFor('Overhead cable triceps extension')],
+  [/superman/i,{s:'Face down on the floor, arms overhead, forehead just off the ground.',c:['Lift chest and arms together','Pull the elbows down to the ribs, squeeze the shoulder blades','Reach back out slowly'],f:'Cranking the neck up',x:'Keep the eyes on the floor; smaller range',h:''}],
   [/meadows row/i,{s:'Bar end in a corner, stand side-on, staggered stance, grip the fat end over the plates.',c:['Hinge so the torso is near parallel','Pull the elbow high and back past the hip','Full stretch at the bottom'],f:'Twisting the torso to lift the weight',x:'Lighter; brace the free hand on your knee',h:'Grip the sleeve through the fingers; first set light as a grip check.'}],
   [/conventional deadlift/i,{s:'Bar over mid-foot, shins near the bar, hands just outside the knees.',c:['Pull the slack out, chest up','Push the floor away, bar stays on the legs','Hips and shoulders rise together'],f:'Hips shoot up first',x:'Lighter; think leg press the floor',h:'Straps if the palm is sore.'}],
   [/\bdips?\b/i,{s:'Hands on the bars, arms locked, shoulders down.',c:['Lower until the upper arms are level with the bars','Lean forward for chest, upright for triceps','Press to full lockout'],f:'Shoulders rolling forward at the bottom',x:'Shorter range or the assisted machine',h:'Bars sit in the heel of the hand; stop if the scar takes the load.'}]);
@@ -5289,7 +5290,7 @@ function shiftWeek(n){ MOVE=null; WEEK_OFFSET+=n; renderAll(); }
 const D10_CTX=['bare','minimal'];
 const D10_POOL=[
   {focus:'Chest + abs',text:'Every minute for 10 min, alternating:<br>Odd — push-ups, stop 2–3 short of failure<br>Even — 30 s hollow hold'},
-  {focus:'Back + core',text:'Every minute for 10 min, alternating:<br>Odd — 8 rope rows each arm (legs resist)<br>Even — 30 s side plank, switching sides each round',
+  {focus:'Back + core',text:'Every minute for 10 min, alternating:<br>Odd — 10 superman pulls<br>Even — 30 s side plank, switching sides each round',
    bar:'Every minute for 10 min, alternating:<br>Odd — pull-ups, stop 2–3 short of failure<br>Even — 30 s side plank, switching sides each round'},
   {focus:'Shoulders + abs',text:'Every minute for 10 min, alternating:<br>Odd — pike push-ups, stop 2–3 short of failure<br>Even — 8 dead bugs each side'},
   {focus:'Arms + abs',text:'Every minute, 3 rounds:<br>Min 1 — 10 rope curls (leg resists)<br>Min 2 — sphinx push-ups, stop 2–3 short<br>Min 3 — 10 V-ups<br>Then 1 min hollow hold'}
