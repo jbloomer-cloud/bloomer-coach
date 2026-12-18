@@ -3109,7 +3109,8 @@ function finishExtra(ds){
 // ══ EASY CARDIO — low-impact aerobic top-ups: incline walk, StairMaster, bike, rower, cross-trainer ══
 // Logged on its own (ST.cardio), shown in Recent and as weekly minutes; never replaces a planned run.
 const CARDIO_MACH=[['incline','Incline walk','treadmill','10–12% incline, brisk walk — no holding the rails.'],['stairs','StairMaster','stairs','Steady climb, light hands — easy the day before a quality or long run.'],
-  ['bike','Bike','bike','Easy spin, conversational.'],['rower','Rower','rower','Smooth, easy strokes — a grip check first.'],['xt','Cross-trainer','','Arms optional; legs only is fine for the hand.']];
+  ['bike','Bike','bike','Easy spin, conversational.'],['rower','Rower','rower','Smooth, easy strokes — a grip check first.'],['xt','Cross-trainer','','Arms optional; legs only is fine for the hand.'],
+  ['hike','Hike / walk','','Outdoors. Log the time on your feet in minutes (a 6-hour day is 360); put the distance and the climb in the note.']];
 let CARDIO=null;
 function cardioOn(ds){ return (ST.cardio||[]).filter(c=>c&&c.date===ds); }
 function cardioCard(ti){
@@ -3122,19 +3123,19 @@ function cardioCard(ti){
 // Added it and did not do it: take it off the day (and out of the totals and the sheet).
 function removeCardio(i){ const L=ST.cardio||[], c=L[i]; if(!c)return; L.splice(i,1); save(); renderAll(); sheetRefresh(); toast('Removed '+cardioTxt(c)); }
 function cardioTxt(c){ const m=CARDIO_MACH.filter(x=>x[0]===c.machine)[0]; return (c.mins||0)+' min '+(m?m[1]:c.machine||'cardio')+(c.hr?' · avg HR '+c.hr:'')+(c.note?' — '+c.note:''); }
-function openCardio(ds){ CARDIO={ds:ds,machine:'incline',mins:'',hr:'',note:''}; renderCardio(); document.getElementById('sheet').classList.add('open'); }
+function openCardio(ds){ CARDIO={ds:ds,machine:ctxForDate(parseD(ds))==='travel'?'hike':'incline',mins:'',hr:'',note:''}; renderCardio(); document.getElementById('sheet').classList.add('open'); }
 function renderCardio(){
   const X=CARDIO, ctxId=ctxForDate(parseD(X.ds)), have=haveKit(ctxId,parseD(X.ds)), gym=(CTX_KIT[ctxId]||[]).length>0;
   const opts=CARDIO_MACH.filter(m=>!gym||!m[2]||have.indexOf(m[2])>-1), cur=opts.filter(m=>m[0]===X.machine)[0]||opts[0];
   if(cur)X.machine=cur[0];
   document.getElementById('sheetBody').innerHTML='<div class="sheet-grab"></div><div class="sheet-t">Easy cardio</div>'+
-    '<div class="sheet-s">Zone 2: you can talk in full sentences. 20–45 minutes tops up your aerobic work without the impact of more running.</div>'+
+    '<div class="sheet-s">'+(X.machine==='hike'?'A hike counts as aerobic work and time on your feet; a big one replaces the long run that week.':'Zone 2: you can talk in full sentences. 20–45 minutes tops up your aerobic work without the impact of more running.')+'</div>'+
     '<div class="chips" style="flex-wrap:wrap;margin-bottom:8px;">'+opts.map(m=>'<button class="chip'+(X.machine===m[0]?' active':'')+'" onclick="CARDIO.machine=\''+m[0]+'\';renderCardio()">'+m[1]+'</button>').join('')+'</div>'+
     (cur?'<div class="ex-note" style="margin:0 0 8px;">'+esc(cur[3])+'</div>':'')+
     '<div class="lglab" style="grid-template-columns:1fr 1fr;"><div>Minutes</div><div>Avg HR (optional)</div></div>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><input class="lgi" type="number" inputmode="numeric" value="'+esc(X.mins)+'" placeholder="30" oninput="CARDIO.mins=this.value">'+
     '<input class="lgi" type="number" inputmode="numeric" value="'+esc(X.hr)+'" placeholder="bpm" oninput="CARDIO.hr=this.value"></div>'+
-    '<textarea class="lgt" rows="2" placeholder="Speed, incline, level — anything to beat next time" oninput="CARDIO.note=this.value">'+esc(X.note)+'</textarea>'+
+    '<textarea class="lgt" rows="2" placeholder="'+(X.machine==='hike'?'Distance, climb, pack — e.g. 9 km, 1,500 m up, 10 kg pack':'Speed, incline, level — anything to beat next time')+'" oninput="CARDIO.note=this.value">'+esc(X.note)+'</textarea>'+
     '<button class="btn btn-p" style="margin-top:8px;" onclick="saveCardio()">Save</button>'+
     '<button class="btn btn-g" style="margin-top:8px;" onclick="closeSheet()">Cancel</button>';
 }
@@ -4310,7 +4311,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 3';
+const APP_VERSION='18 Dec 2026 · 4';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
