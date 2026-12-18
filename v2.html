@@ -1592,7 +1592,17 @@ function canSubRun(sid){ const s=SESSIONS[sid]; return !!(s&&s.kind==='run'&&ROP
 // This week's rope workout (the second rope session of a week gets a different one).
 function ropeFor(sid,d){ return ROPE_POOL[mod(weekIdx(d)+(sid==='rope2'?3:0),ROPE_POOL.length)]; }
 // The conditioning workout behind a 'cond' log: a rope session.
+// A lift day on rope and bodyweight is a full rope + bodyweight session: 40 min, or 30 / 20 min when
+// Adjust → Time is 45 / 30. It rotates weekly; heavy leans to legs, upper to push and pull.
+// A session's parts one per line, the label in bold ("A — 4 rounds, rest 60 s:"), the moves inline.
+function bwHtml(t){ return String(t).split('<br>').map(l=>{ const i=l.indexOf(':'); return '<div style="margin:4px 0;">'+(i>0&&i<40?'<b>'+l.slice(0,i+1)+'</b>'+l.slice(i+1):l)+'</div>'; }).join(''); }
+function bwFor(sid,d){
+  const cap=capFor(SESSIONS[sid],d), mins=cap===30?20:cap===45?30:40, L=BW_SESS.filter(w=>w.mins===mins);
+  const want={heavy:'legs',volume:'full'}[sid]||'upper', M=L.filter(x=>x.focus===want), P=M.length?M:L, w=P[mod(weekIdx(d),P.length)];
+  return w?Object.assign({},w,{bw:true}):null;
+}
 function condWorkoutBase(sid,d){
+  if(SESSIONS[sid]&&SESSIONS[sid].kind==='strength'&&ctxForDate(d)==='bare'&&ST.rope!==false)return bwFor(sid,d);
   if(sid==='metcon')return metconFor(d);
   if(sid==='complex')return complexFor(d);
   if(SESSIONS[sid]&&SESSIONS[sid].kind==='cond')return ropeFor(sid,d);
@@ -1615,7 +1625,8 @@ const FIN_SCORE={EMOM:{lab:'Minutes done',ph:'12',unit:' of 12 min'},AMRAP:{lab:
   Couplet:{lab:'Rounds',ph:'0',plus:true,unit:' rounds'},
   'For time':{lab:'Time',ph:'mm:ss',text:true,unit:''},Ladder:{lab:'Last rung',ph:'reps',unit:''},
   Complex:{lab:'Rounds done',ph:'5',unit:' rounds'},Conditioning:{lab:'Rounds done',ph:'8',unit:' rounds'},
-  Intervals:{lab:'Rounds done',ph:'all',unit:' rounds'},Steady:{lab:'Minutes',ph:'40',unit:' min'}};
+  Intervals:{lab:'Rounds done',ph:'all',unit:' rounds'},Steady:{lab:'Minutes',ph:'40',unit:' min'},
+  Session:{lab:'Best set or score',ph:'optional',text:true,unit:''}};
 // A finisher's text as an identity, with the suggested weights stripped — so "last time on
 // this one" still matches when the suggestions move.
 function finPlain(t){ return String(t||'').replace(/<br>/g,' / ').replace(/<[^>]+>/g,'').replace(/\s*\([^()]*\d kg\)/g,'').trim(); }
@@ -1852,7 +1863,7 @@ function weekLog(n){
   const out=[], m0=mondayOf(new Date());
   for(let i=n-1;i>=0;i--){
     const ws=addDays(m0,-7*i), k=localDateStr(ws), ke=localDateStr(addDays(ws,7));
-    const lifts=ST.sessions.filter(s=>s&&s.date>=k&&s.date<ke&&s.sid!=='extra'&&((s.exercises||[]).length||s.sid==='metcon'||s.sid==='complex')).length;
+    const lifts=ST.sessions.filter(s=>s&&s.date>=k&&s.date<ke&&s.sid!=='extra'&&((s.exercises||[]).length||s.sid==='metcon'||s.sid==='complex'||SESSIONS[s.sid]&&SESSIONS[s.sid].kind==='strength'&&s.finisher)).length;
     const km=ST.runs.filter(r=>r&&r.date>=k&&r.date<ke).reduce((a,r)=>a+(parseFloat(r.km)||0),0);
     const cmin=(ST.cardio||[]).filter(c=>c&&c.date>=k&&c.date<ke).reduce((a,c)=>a+(parseInt(c.mins)||0),0);
     out.push({k:k,ws:ws,lifts:lifts,km:Math.round(km*10)/10,cmin:cmin,now:i===0});
@@ -2296,7 +2307,7 @@ function progressCueBase(name,pattern,scheme,unit,skipKey){
 function freshLog(s,ds,sid,ctxId){
   const cw=condWorkout(sid,parseD(ds));
   if(cw)return {ds:ds,sid:sid,ctx:ctxId,kind:'cond',notes:'',ex:[],km:'',mins:'',secs:'',
-    fin:{kind:cw.kind,of:cw.of||null,score:'',reps:'',note:''}};
+    fin:{kind:cw.kind,name:cw.bw?cw.name:undefined,of:cw.of||null,score:'',reps:'',note:''}};
   const L={ds:ds,sid:sid,ctx:ctxId,kind:s.kind,notes:'',ex:[],fin:null,km:'',mins:'',secs:'',unit:ST.unit||'kg'};
   if(s.kind==='strength'){
     const lay=sessionLayout(s,ctxId,parseD(ds)), heads={}, skip={};
@@ -2322,6 +2333,9 @@ function freshLog(s,ds,sid,ctxId){
 function refreshDrafts(){
   const today=localDateStr(new Date()); let n=0;
   Object.keys(ST.drafts||{}).forEach(k=>{ const D=ST.drafts[k];
+    // a lift day that is now a rope + bodyweight session: an untouched exercise list makes way for it
+    if(D&&D.ds>=today&&D.kind==='strength'&&!D.edit&&SESSIONS[D.sid]&&!logFor(D.ds,D.sid)&&condWorkout(D.sid,parseD(D.ds))&&!(D.ex||[]).some(e=>(e.sets||[]).some(t=>t.done))){
+      ST.drafts[k]=freshLog(SESSIONS[D.sid],D.ds,D.sid,D.ctx); n++; return; }
     if(!D||!D.ds||D.ds<today||D.kind!=='strength'||D.edit||!SESSIONS[D.sid]||logFor(D.ds,D.sid)||(D.unit||'kg')!==(ST.unit||'kg'))return;
     let F; try{ F=freshLog(SESSIONS[D.sid],D.ds,D.sid,D.ctx); }catch(e){ return; }
     (D.ex||[]).forEach(e=>{ if(e.added||!e.sets)return;
@@ -2836,7 +2850,7 @@ function saveLog(){
       .filter(e=>e.sets.length);
     if(!ex.length){ toast('Fill in at least one set first'); return; }
     const fz=L.fin?finisherFor(SESSIONS[L.sid],parseD(L.ds),L.ctx):null;
-    const fin=L.fin&&L.fin.skipped?{kind:L.fin.kind,skipped:true,note:L.fin.note||''}:L.fin&&(L.fin.score||L.fin.note||L.fin.kg||L.fin.done)?{kind:L.fin.kind,done:true,score:L.fin.score,reps:L.fin.reps||'',note:L.fin.note,
+    const fin=L.fin&&L.fin.skipped?{kind:L.fin.kind,skipped:true,note:L.fin.note||''}:L.fin&&(L.fin.score||L.fin.note||L.fin.kg||L.fin.done)?{kind:L.fin.kind,name:L.fin.name||undefined,done:true,score:L.fin.score,reps:L.fin.reps||'',note:L.fin.note,
       kg:L.fin.kg||undefined,txt:fz?finPlain(fz[L.ctx]):undefined}:null;
     const rec={date:L.ds,sid:L.sid,ctx:L.ctx,exercises:ex,finisher:fin,notes:L.notes||''};
     if(L.emom){ rec.style='emom'; if(L.clock)rec.clock=L.clock; }
@@ -2933,7 +2947,7 @@ function inlFinBoxes(D,ds,sid,ctxId,txt,isFin){
   if(isFin&&F.skipped)return '<div onclick="event.stopPropagation()" style="display:flex;align-items:center;gap:8px;margin-top:8px;"><span class="hintl" style="margin:0;flex:1;">Finisher skipped.</span>'+
     '<button class="xsw" onclick="inlFinSkip('+A+',false)">Undo</button></div>';
   const sug=((String(txt||'').match(/\(([^()]*?\d+(?:\.\d+)?) kg\)/)||[])[1]||'');
-  return (isFin?'<div onclick="event.stopPropagation()" style="margin-top:8px;"><button class="chip'+(F.done?' active':'')+'" onclick="inlFinDone('+A+')">'+(F.done?'✓ Finisher done':'Mark finisher done')+'</button></div>':'')+
+  return (isFin===true?'<div onclick="event.stopPropagation()" style="margin-top:8px;"><button class="chip'+(F.done?' active':'')+'" onclick="inlFinDone('+A+')">'+(F.done?'✓ Finisher done':'Mark finisher done')+'</button></div>':'')+
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;font-size:12px;color:var(--ink3);font-weight:600;text-align:center;">'+
     '<div>'+esc(T.lab)+'</div><div>'+(T.plus?'+ reps':'')+'</div><div>kg used</div></div>'+
     '<div onclick="event.stopPropagation()" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px;">'+
@@ -2941,7 +2955,7 @@ function inlFinBoxes(D,ds,sid,ctxId,txt,isFin){
     (T.plus?'<input class="lgi" type="number" inputmode="numeric" value="'+esc(F.reps||'')+'" placeholder="0" oninput="inlFin('+A+',\'reps\',this)">':'<div></div>')+
     '<input class="lgi" type="text" inputmode="decimal" value="'+esc(F.kg||'')+'" placeholder="'+esc(sug||'kg')+'" oninput="inlFin('+A+',\'kg\',this)"></div>'+
     '<input class="lgi" type="text" onclick="event.stopPropagation()" style="margin-top:8px;width:100%;text-align:left;padding-left:12px;" value="'+esc(F.note&&F.note!=='done'?F.note:'')+'" placeholder="What you did — e.g. 5 × 500 m row, 1 min rest, 2:00/500 m" oninput="inlFin('+A+',\'note\',this)">'+
-    (isFin?'<button class="xlink" onclick="event.stopPropagation();inlFinSkip('+A+',true)">Skip the finisher today</button>':'');
+    (isFin===true?'<button class="xlink" onclick="event.stopPropagation();inlFinSkip('+A+',true)">Skip the finisher today</button>':'');
 }
 function inlFinSkip(ds,sid,ctxId,on){ const D=dayDraft(ds,sid,ctxId,true); if(!D.fin)return; D.fin.skipped=on||undefined; save(); renderAll(); sheetRefresh(); }
 // Save the session from the session view — ticked sets only, if you ticked any.
@@ -3220,7 +3234,7 @@ function logSummary(x,kind){
   if(kind==='run'&&x.km!==undefined)return (x.km||0)+'km'+(x.paceSec?' at '+paceStr(x.paceSec)+' per km':'')+
     (x.notes?'<br>'+esc(x.notes):'');
   return (x.exercises||[]).map(e=>esc(e.name)+' — '+esc(setsSummary(e.sets,null,!BW_EX[e.name]&&exNeeds(e.name).length>0))).join('<br>')+
-    (x.finisher&&x.finisher.score?'<br>'+esc(x.finisher.kind)+' — '+esc(finScoreTxt(x.finisher)):x.finisher&&x.finisher.skipped?'<br>Finisher skipped':x.finisher?'<br>'+esc(x.finisher.kind||'Finisher')+' — done ✓':'')+
+    (x.finisher&&x.finisher.score?'<br>'+esc(x.finisher.name||x.finisher.kind)+' — '+esc(finScoreTxt(x.finisher)):x.finisher&&x.finisher.skipped?'<br>Finisher skipped':x.finisher?'<br>'+esc(x.finisher.kind||'Finisher')+' — done ✓':'')+
     (x.notes?'<br>'+esc(x.notes):'');
 }
 function loggedBlock(ds,sid,kind){
@@ -3655,29 +3669,29 @@ const WODS=[
 // ══ ROPE + BODYWEIGHT SESSIONS — full sessions for travel, by time: 40, 30, 20 and 10 minutes.
 // Strength first (push-ups close to failure, rope rows, legs, core), then skipping and burpees. ══
 const BW_SESS=[
-  {id:'bw40a',name:'Upper + engine',mins:40,kind:'Session',dur:'40 min',
+  {id:'bw40a',name:'Upper + engine',focus:'upper',mins:40,kind:'Session',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — 4 rounds, rest 60 s: max push-ups (stop 1 short) · 12 rope rows (legs resist) · 30 s hollow hold<br>B — 3 rounds: 10 pike push-ups · 12 split squats each leg · 15 sit-ups<br>C — EMOM 10: odd 50 skips · even 8 burpees<br>Finish: 2 × 30 s side plank each side'},
-  {id:'bw40b',name:'Legs + lungs',mins:40,kind:'Session',dur:'40 min',
+  {id:'bw40b',name:'Legs + lungs',focus:'legs',mins:40,kind:'Session',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 lunges<br>A — 4 rounds, rest 60 s: 15 squat jumps · 12 split squats each leg, 3 s down · 20 walking lunges<br>B — 3 rounds: 20 sit-ups · 15 single-leg glute bridges each side · 30 s plank<br>C — two Tabatas, 1 min between (20 s on · 10 s off × 8): skipping, then air squats<br>Finish: 2 min easy skipping'},
-  {id:'bw40c',name:'Full-body chipper',mins:40,kind:'For time',dur:'40 min',
+  {id:'bw40c',name:'Full-body chipper',focus:'full',mins:40,kind:'For time',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>Chipper for time, 30 min cap:<br>200 skips · 50 air squats · 40 push-ups · 30 rope rows · 40 walking lunges · 30 V-ups · 200 skips<br>Finish: 3 × 30 s hollow hold'},
-  {id:'bw30a',name:'Push + core ladder',mins:30,kind:'Session',dur:'30 min',
+  {id:'bw30a',name:'Push + core ladder',focus:'upper',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — ladder, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 10 sit-ups after every rung<br>B — EMOM 10: odd 40 skips · even 10 V-ups<br>Finish: 2 × 30 s side plank each side'},
-  {id:'bw30b',name:'Pull + legs',mins:30,kind:'Session',dur:'30 min',
+  {id:'bw30b',name:'Pull + legs',focus:'legs',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 4 rounds, rest 60 s: 12 rope rows, 2 s squeeze · 15 squat jumps · 12 reverse lunges each leg<br>B — 12 min, as many rounds as possible: 50 skips · 10 burpees · 15 sit-ups'},
-  {id:'bw30c',name:'Rope intervals + abs',mins:30,kind:'Session',dur:'30 min',
+  {id:'bw30c',name:'Rope intervals + abs',focus:'full',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping<br>A — 10 rounds: 40 s fast skipping · 20 s rest<br>B — 3 rounds: 15 leg raises · 20 bicycle crunches · 30 s hollow hold · 12 push-ups'},
-  {id:'bw20a',name:'EMOM 20',mins:20,kind:'EMOM',dur:'20 min',
+  {id:'bw20a',name:'EMOM 20',focus:'legs',mins:20,kind:'EMOM',dur:'20 min',
    text:'Every minute for 20 minutes, 5 rounds of:<br>Min 1 — 50 skips<br>Min 2 — 12 push-ups<br>Min 3 — 15 air squats<br>Min 4 — 15 sit-ups'},
-  {id:'bw20b',name:'Chipper 20',mins:20,kind:'For time',dur:'20 min',
+  {id:'bw20b',name:'Chipper 20',focus:'full',mins:20,kind:'For time',dur:'20 min',
    text:'For time, 20 min cap:<br>150 skips · 40 air squats · 30 sit-ups · 20 push-ups · 40 walking lunges · 150 skips'},
-  {id:'bw20c',name:'Upper burner',mins:20,kind:'AMRAP',dur:'20 min',
+  {id:'bw20c',name:'Upper burner',focus:'upper',mins:20,kind:'AMRAP',dur:'20 min',
    text:'20 min, as many rounds as possible:<br>10 push-ups · 10 rope rows (legs resist) · 50 skips · 10 V-ups'},
-  {id:'bw10a',name:'Ten-minute EMOM',mins:10,kind:'EMOM',dur:'10 min',
+  {id:'bw10a',name:'Ten-minute EMOM',focus:'upper',mins:10,kind:'EMOM',dur:'10 min',
    text:'Every minute for 10 minutes:<br>Odd — 40 skips<br>Even — 10 push-ups + 10 sit-ups'},
-  {id:'bw10b',name:'Ladder 10',mins:10,kind:'AMRAP',dur:'10 min',
+  {id:'bw10b',name:'Ladder 10',focus:'legs',mins:10,kind:'AMRAP',dur:'10 min',
    text:'10 min, climbing ladder:<br>2 push-ups · 4 squats · 6 sit-ups, then 4 · 8 · 12, then 6 · 12 · 18 … as far as you get'},
-  {id:'bw10c',name:'Double Tabata',mins:10,kind:'Intervals',dur:'10 min',
+  {id:'bw10c',name:'Double Tabata',focus:'full',mins:10,kind:'Intervals',dur:'10 min',
    text:'20 s on · 10 s off × 8, twice, 1 min between:<br>1 — skipping<br>2 — push-ups and sit-ups, alternating'}
 ].map(w=>Object.assign({group:'bw',needs:[],rope:true},w));
 WODS.push.apply(WODS,BW_SESS);
@@ -4275,7 +4289,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='16 Dec 2026 · 1';
+const APP_VERSION='18 Dec 2026 · 1';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -4673,7 +4687,8 @@ function renderAdjust(){
   const lift=s.kind==='strength'&&CONTEXTS[ctxId].strength!=='none', emom=lift&&EMOM_LAYOUT[s.id]&&EMOM_CTX.indexOf(ctxId)>-1;
   sheetOpen('<div class="sheet-t">Adjust today</div><div class="sheet-s">'+esc(s.label)+(lift?' · about '+sessionMins(s,ctxId,d)+' min':'')+'</div>'+
     (fourthChips(s.id,d)?'<div class="opt"><div class="opt-k">This session</div>'+fourthChips(s.id,d).replace(/pickFourth\(/g,'closeSheet();pickFourth(')+'</div>':'')+
-    (lift?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'Full'],[45,'45 min'],[30,'30 min']],cap,v=>'setCap('+CA+','+v+')')+
+    (lift&&ctxId==='bare'&&condWorkout(s.id,d)?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'40 min'],[45,'30 min'],[30,'20 min']],cap,v=>'setCap('+CA+','+v+')')+'</div>':
+     lift?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'Full'],[45,'45 min'],[30,'30 min']],cap,v=>'setCap('+CA+','+v+')')+
       (cap?'<div class="hintl">'+(cap===30?'The main lifts at 2 hard sets each, plus whatever extras fit.':'The main lifts in full, the extras that fit, a shorter finisher.')+'</div>':'')+'</div>':'')+
     (emom?'<div class="opt"><div class="opt-k">Layout</div>'+seg([['pairs','Pairs'],['straight','Straight sets']],emomOn(s,ctxId,d)?'pairs':'straight',v=>'setDayStyle('+CA+',\''+v+'\')')+
       '<div class="hintl">Busy gym? Straight sets, or split a single pair from its label.</div></div>':'')+
@@ -4919,23 +4934,23 @@ function renderToday(){
 }
 function todayCard(ti,d,dateStr,slot,isD){
   const c=CONTEXTS[CTX], s=SESSIONS[slot.id], ds=localDateStr(d), done=logFor(ds,s.id), canLog=s.kind!=='strength'||c.strength!=='none', A=ti+',\''+s.id+'\'';
-  const lift=s.kind==='strength'&&c.strength!=='none';
+  const bwd=s.kind==='strength'&&!!condWorkout(s.id,d), lift=s.kind==='strength'&&c.strength!=='none'&&!bwd;
   let meta='';
   if(slot.race)meta='Race day. Enjoy it.';
   else if(lift){ const n=sessionLayout(s,CTX,d).filter(b=>!b.skip).reduce((a,b)=>a+b.pats.length,0); meta='~'+sessionMins(s,CTX,d)+' min · '+n+' exercises · '+blockRPE().replace(/^Week \d — /,''); }
   else if(s.kind==='run'&&!condWorkout(s.id,d))meta='';
-  else { const w=condWorkout(s.id,d); meta=w?w.kind+' · '+w.dur:''; }
-  const tt=lift?['lift','Lift · '+(emomOn(s,CTX,d)?'EMOM pairs':'straight sets')]:s.kind==='run'&&!condWorkout(s.id,d)?['run','Run']:['cond','Conditioning'];
+  else { const w=condWorkout(s.id,d); meta=w?(w.bw?w.name+' · ':'')+w.kind+' · '+w.dur:''; }
+  const tt=lift?['lift','Lift · '+(emomOn(s,CTX,d)?'EMOM pairs':'straight sets')]:bwd?['lift','Rope + bodyweight']:s.kind==='run'&&!condWorkout(s.id,d)?['run','Run']:['cond','Conditioning'];
   const fc=lift&&!done?finCount(ds,s.id):null, pct=fc&&fc.all?Math.round(fc.done/fc.all*100):0;
   return '<div class="tdh">'+(lift?'':'<span class="ttag '+tt[0]+'">'+tt[1]+'</span>')+'<div class="tdt">'+esc(slotLabel(slot,d))+'</div>'+(meta?'<div class="tdm">'+esc(meta)+'</div>':'')+
       (lift&&!done?'<div class="pbar"><div id="pbarFill" style="width:'+pct+'%;"></div></div>':'')+
-      (done?'':'<div class="tdb">'+(lift?'<button class="ghost" onclick="openAdjust('+A+')">Adjust</button>':'')+'<button class="ghost" onclick="openWhy('+A+')">Why this session</button>'+
+      (done?'':'<div class="tdb">'+(lift||bwd?'<button class="ghost" onclick="openAdjust('+A+')">Adjust</button>':'')+'<button class="ghost" onclick="openWhy('+A+')">Why this session</button>'+
         '<button class="ghost" style="margin-left:auto;" onclick="openMore('+A+(isD?',true':'')+')">More</button></div>')+'</div>'+
     (done?'<div class="xcard" style="padding:16px;margin-top:16px;">'+loggedBlock(ds,s.id,s.kind)+
         sessionPRs(done).map(x=>'<div class="hintl" style="color:var(--green);font-weight:600;">New best: '+esc(x.name)+' — est. '+x.cur+' kg (was '+x.prev+')</div>').join('')+'</div>'+
         '<button class="btn btn-g" style="margin-top:12px;" onclick="openLog('+A+')">Edit the log</button>'+
         '<button class="btn btn-g" style="margin-top:8px;color:var(--red);" onclick="deleteLog(\''+ds+'\',\''+s.id+'\')">Delete the log</button>'
-      :sessionBody(s,CTX,d))+(lift?'':quickAdds(ds,lift))+(!done&&canLog&&!slot.race?finBar(ti,s.id):'');
+      :sessionBody(s,CTX,d))+(lift||bwd?'':quickAdds(ds,lift))+(!done&&canLog&&!slot.race?finBar(ti,s.id):'');
 }
 function runStrip(ti,d,slot){
   const s=SESSIONS[slot.id], ds=localDateStr(d), done=logFor(ds,s.id), k=ds+'|'+s.id+'|strip', open=!!OPEN_EX[k], ri=runInfo(s,d);
@@ -4980,6 +4995,7 @@ function rampSets(s,ctxId,d,quick){
 }
 function warmHtml(s,ctxId,d){
   const k=warmKey(s); if(!k)return '';
+  if(s.kind==='strength'&&condWorkout(s.id,d))return '';   // a rope + bodyweight session has its own warm-up
   const W=WARM[k], quick=ST.warmMode==='quick', okey=localDateStr(d)+'|'+s.id+'|warm', open=!!OPEN_EX[okey];
   const steps=quick?W.quick:W.full, ramp=rampSets(s,ctxId,d,quick);
   return '<div class="warm" onclick="event.stopPropagation();OPEN_EX[\''+okey+'\']=!OPEN_EX[\''+okey+'\'];renderAll();if(SHEETDAY>-1)openDay(SHEETDAY);">'+
@@ -4990,7 +5006,7 @@ function warmHtml(s,ctxId,d){
 // finisher in full. Shared by Today and the day view so they always match.
 function sessionBody(s,ctxId,d){
   let body='';
-  if(s.kind==='strength'){
+  if(s.kind==='strength'&&!condWorkout(s.id,d)){
     if(CONTEXTS[ctxId].strength==='none'){
       body='<div class="warn">Travel day — no kit. Use More → Not today to move this somewhere it can happen.</div>';
     } else {
@@ -5086,8 +5102,8 @@ function sessionBody(s,ctxId,d){
   } else if(s.kind==='cond'||condWorkout(s.id,d)){
     const w=condWorkout(s.id,d), dsC=localDateStr(d), DC=logFor(dsC,s.id)?null:(dayDraft(dsC,s.id,ctxId,false)||freshLog(s,dsC,s.id,ctxId));
     body='<div class="fin" style="margin-top:4px;"><div class="fin-top"><div class="fin-kind">'+esc(w.kind)+'</div><div class="fin-dur">'+esc(w.dur)+'</div></div>'+
-      (w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+wodHtml(w.text)+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
-      (w.metcon||w.cx?'':s.kind==='cond'||!indoorAt(d)?ropeNotes(d)+'<div class="fin-why">'+esc(handText(ROPE_WHY,'bare'))+'</div>':'<div class="fin-why">Same effort as the run would have been — easy means conversational, hard means hard.</div>')+(DC&&DC.fin?inlFinBoxes(DC,dsC,s.id,ctxId,w.text):'')+'</div>';
+      (w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+(w.bw?bwHtml(w.text):wodHtml(w.text))+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
+      (w.metcon||w.cx||w.bw?'':s.kind==='cond'||!indoorAt(d)?ropeNotes(d)+'<div class="fin-why">'+esc(handText(ROPE_WHY,'bare'))+'</div>':'<div class="fin-why">Same effort as the run would have been — easy means conversational, hard means hard.</div>')+(DC&&DC.fin?inlFinBoxes(DC,dsC,s.id,ctxId,w.text,w.bw?'session':false):'')+'</div>';
   } else {
     const rs=runSeries(), last=rs[rs.length-1], prev=rs.length>1?rs[rs.length-2]:null, ri=runInfo(s,d);
     body='<div class="xcard" style="margin-top:16px;"><div class="ex" style="cursor:default;"><div class="ex-body">'+
