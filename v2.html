@@ -1594,10 +1594,25 @@ function ropeFor(sid,d){ return ROPE_POOL[mod(weekIdx(d)+(sid==='rope2'?3:0),ROP
 // The conditioning workout behind a 'cond' log: a rope session.
 // A lift day on rope and bodyweight is a full rope + bodyweight session: 40 min, or 30 / 20 min when
 // Adjust → Time is 45 / 30. It rotates weekly; heavy leans to legs, upper to push and pull.
+// Time and swap, right on the session card. A new choice replaces an open session that has nothing typed in it.
+function bwReset(ds,sid){ const k=logKey(ds,sid), D=ST.drafts[k]; if(D&&!(D.fin&&(D.fin.score||D.fin.note||D.fin.done)))delete ST.drafts[k]; }
+function bwTime(ds,sid,m){ if(!ST.dayCap)ST.dayCap={}; const k=logKey(ds,sid);
+  if(m===40)delete ST.dayCap[k]; else ST.dayCap[k]=m===30?45:30; if(ST.bwPick)delete ST.bwPick[k]; bwReset(ds,sid); save(); renderAll(); }
+function bwPickSet(ds,sid,id){ if(!ST.bwPick)ST.bwPick={}; ST.bwPick[logKey(ds,sid)]=id; bwReset(ds,sid); save(); closeSheet(); renderAll(); toast('Swapped to '+BW_SESS.filter(w=>w.id===id)[0].name); }
+function openBwSwap(ds,sid){ const cur=condWorkout(sid,parseD(ds)), lens=[cur.mins].concat([40,30,20,10].filter(m=>m!==cur.mins));
+  sheetOpen('<div class="sheet-t">Swap the session</div><div class="sheet-s">Any of these, just for today. The time chips on the card change the length too.</div>'+
+    lens.map(m=>'<div class="divider" style="margin:12px 0 8px;">'+m+' min</div>'+BW_SESS.filter(w=>w.cycle&&w.mins===m).map(w=>
+      '<button class="lgadd" style="text-align:left;margin-bottom:8px;'+(w.id===cur.id?'opacity:.55;':'')+'" onclick="bwPickSet(\''+ds+'\',\''+sid+'\',\''+w.id+'\')">'+esc(w.name)+' · '+esc(w.kind)+'</button>').join('')).join('')+
+    '<button class="btn btn-g" style="margin-top:8px;" onclick="closeSheet()">Cancel</button>'); }
+function bwBar(ds,sid,w){ const A="'"+ds+"','"+sid+"'";
+  return '<div onclick="event.stopPropagation()" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;">'+[20,30,40].map(m=>'<button class="chip'+(w.mins===m?' active':'')+'" onclick="bwTime('+A+','+m+')">'+m+' min</button>').join('')+
+    '<button class="chip" style="margin-left:auto;" onclick="openBwSwap('+A+')">Swap ›</button></div>'; }
 // A session's parts one per line, the label in bold ("A — 4 rounds, rest 60 s:"), the moves inline.
 function bwHtml(t){ return String(t).split('<br>').map(l=>{ const i=l.indexOf(':'); return '<div style="margin:4px 0;">'+(i>0&&i<40?'<b>'+l.slice(0,i+1)+'</b>'+l.slice(i+1):l)+'</div>'; }).join(''); }
 function bwFor(sid,d){
-  const cap=capFor(SESSIONS[sid],d), mins=cap===30?20:cap===45?30:40, L=BW_SESS.filter(w=>w.mins===mins);
+  const k=logKey(localDateStr(d),sid), pick=ST.bwPick&&ST.bwPick[k]&&BW_SESS.filter(w=>w.id===ST.bwPick[k])[0];
+  if(pick)return Object.assign({},pick,{bw:true,picked:true});
+  const cap=capFor(SESSIONS[sid],d), mins=cap===30?20:cap===45?30:40, L=BW_SESS.filter(w=>w.cycle&&w.mins===mins);
   const want={heavy:'legs',volume:'full',upper:'upper',upper2:'upper',hybrid:'upper'}[sid]||'full', M=L.filter(x=>x.focus===want), P=M.length?M:L;
   const w=P[mod(weekIdx(d)+(SESSIONS[sid]&&SESSIONS[sid].kind==='cond'?1:0),P.length)];   // a conditioning day takes the other one of its focus
   return w?Object.assign({},w,{bw:true}):null;
@@ -2950,11 +2965,11 @@ function inlFinBoxes(D,ds,sid,ctxId,txt,isFin){
   const sug=((String(txt||'').match(/\(([^()]*?\d+(?:\.\d+)?) kg\)/)||[])[1]||'');
   return (isFin===true?'<div onclick="event.stopPropagation()" style="margin-top:8px;"><button class="chip'+(F.done?' active':'')+'" onclick="inlFinDone('+A+')">'+(F.done?'✓ Finisher done':'Mark finisher done')+'</button></div>':'')+
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;font-size:12px;color:var(--ink3);font-weight:600;text-align:center;">'+
-    '<div>'+esc(T.lab)+'</div><div>'+(T.plus?'+ reps':'')+'</div><div>kg used</div></div>'+
+    '<div>'+esc(T.lab)+'</div><div>'+(T.plus?'+ reps':'')+'</div><div>'+(isFin==='session'?'':'kg used')+'</div></div>'+
     '<div onclick="event.stopPropagation()" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px;">'+
     '<input class="lgi" type="'+(T.text?'text':'number')+'" inputmode="numeric" value="'+esc(F.score||'')+'" placeholder="'+esc(T.ph||'')+'" oninput="inlFin('+A+',\'score\',this)">'+
     (T.plus?'<input class="lgi" type="number" inputmode="numeric" value="'+esc(F.reps||'')+'" placeholder="0" oninput="inlFin('+A+',\'reps\',this)">':'<div></div>')+
-    '<input class="lgi" type="text" inputmode="decimal" value="'+esc(F.kg||'')+'" placeholder="'+esc(sug||'kg')+'" oninput="inlFin('+A+',\'kg\',this)"></div>'+
+    (isFin==='session'?'<div></div>':'<input class="lgi" type="text" inputmode="decimal" value="'+esc(F.kg||'')+'" placeholder="'+esc(sug||'kg')+'" oninput="inlFin('+A+',\'kg\',this)">')+'</div>'+
     '<input class="lgi" type="text" onclick="event.stopPropagation()" style="margin-top:8px;width:100%;text-align:left;padding-left:12px;" value="'+esc(F.note&&F.note!=='done'?F.note:'')+'" placeholder="What you did — e.g. 5 × 500 m row, 1 min rest, 2:00/500 m" oninput="inlFin('+A+',\'note\',this)">'+
     (isFin===true?'<button class="xlink" onclick="event.stopPropagation();inlFinSkip('+A+',true)">Skip the finisher today</button>':'');
 }
@@ -3691,11 +3706,11 @@ const BW_SESS=[
    text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 4 rounds, rest 60 s: 12 rope rows, 2 s squeeze · 15 squat jumps · 12 reverse lunges each leg<br>B — 12 min, as many rounds as possible: 50 skips · 10 burpees · 15 sit-ups'},
   {id:'bw30c',name:'Rope intervals + abs',focus:'full',mins:30,kind:'Session',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping<br>A — 10 rounds: 40 s fast skipping · 20 s rest<br>B — 3 rounds: 15 leg raises · 20 bicycle crunches · 30 s hollow hold · 12 push-ups'},
-  {id:'bw20a',name:'EMOM 20',focus:'legs',mins:20,kind:'EMOM',dur:'20 min',
+  {id:'bw20a',name:'EMOM 20',cycle:true,focus:'legs',mins:20,kind:'EMOM',of:20,dur:'20 min',
    text:'Every minute for 20 minutes, 5 rounds of:<br>Min 1 — 50 skips<br>Min 2 — 12 push-ups<br>Min 3 — 15 air squats<br>Min 4 — 15 sit-ups'},
-  {id:'bw20b',name:'Chipper 20',focus:'full',mins:20,kind:'For time',dur:'20 min',
+  {id:'bw20b',name:'Chipper 20',cycle:true,focus:'full',mins:20,kind:'For time',dur:'20 min',
    text:'For time, 20 min cap:<br>150 skips · 40 air squats · 30 sit-ups · 20 push-ups · 40 walking lunges · 150 skips'},
-  {id:'bw20c',name:'Upper burner',focus:'upper',mins:20,kind:'AMRAP',dur:'20 min',
+  {id:'bw20c',name:'Upper burner',cycle:true,focus:'upper',mins:20,kind:'AMRAP',dur:'20 min',
    text:'20 min, as many rounds as possible:<br>10 push-ups · 10 rope rows (legs resist) · 50 skips · 10 V-ups'},
   {id:'bw40d',name:'Push-pull pyramid',focus:'upper',mins:40,kind:'Session',dur:'40 min',
    text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — pyramid, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 6 rope rows after every rung<br>B — 3 rounds: 10 pike push-ups · 30 s hollow hold · 15 sit-ups<br>C — Tabata (20 s on · 10 s off × 8): skipping<br>Finish: 2 × 30 s side plank each side'},
@@ -3709,11 +3724,38 @@ const BW_SESS=[
    text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — ladder: air squats 10-20-30-40-30-20-10, 50 skips between rungs<br>B — 3 rounds: 12 split squats each leg · 20 sit-ups'},
   {id:'bw30f',name:'AMRAP 20 + core',focus:'full',mins:30,kind:'AMRAP',dur:'30 min',
    text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 20 min, as many rounds as possible: 50 skips · 10 push-ups · 15 air squats · 10 rope rows · 10 sit-ups<br>Finish: 2 × 30 s side plank each side'},
-  {id:'bw10a',name:'Ten-minute EMOM',focus:'upper',mins:10,kind:'EMOM',dur:'10 min',
+  // One format each — the cycle that runs on rope + bodyweight days: EMOM, ladder, chipper or AMRAP.
+  {id:'bwe40u',name:'Upper EMOM 36',focus:'upper',cycle:true,mins:40,kind:'EMOM',of:36,dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 36, 9 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 rope rows (legs resist)<br>Min 3 — 40 skips<br>Min 4 — 12 V-ups'},
+  {id:'bwl40u',name:'Push-pull ladder',focus:'upper',cycle:true,mins:40,kind:'Ladder',dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 35 min cap:<br>Push-ups 2-4-6-8-10-12-14, then back down to 2<br>The same number of rope rows after every rung<br>50 skips between rungs'},
+  {id:'bwe40l',name:'Legs EMOM 36',focus:'legs',cycle:true,mins:40,kind:'EMOM',of:36,dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 36, 9 rounds of:<br>Min 1 — 15 air squats<br>Min 2 — 10 reverse lunges each leg<br>Min 3 — 40 skips<br>Min 4 — 20 sit-ups'},
+  {id:'bwl40l',name:'Squat ladder 40',focus:'legs',cycle:true,mins:40,kind:'Ladder',dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 35 min cap:<br>Air squats 10-20-30-40-50, then back down to 10<br>After every rung: 60 skips · 10 sit-ups'},
+  {id:'bwc40',name:'Chipper 40',focus:'full',cycle:true,mins:40,kind:'For time',dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>For time, 35 min cap:<br>300 skips · 50 air squats · 40 push-ups · 40 sit-ups · 30 rope rows · 40 walking lunges · 30 V-ups · 300 skips'},
+  {id:'bwa40',name:'AMRAP 35',focus:'full',cycle:true,mins:40,kind:'AMRAP',dur:'40 min',
+   text:'Warm-up, 4 min: easy skipping · 10 squats · 10 push-ups<br>35 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 rope rows · 15 sit-ups'},
+  {id:'bwe30u',name:'Upper EMOM 28',focus:'upper',cycle:true,mins:30,kind:'EMOM',of:28,dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 28, 7 rounds of:<br>Min 1 — 10–12 push-ups, stop 1–2 short<br>Min 2 — 12 rope rows (legs resist)<br>Min 3 — 40 skips<br>Min 4 — 30 s hollow hold'},
+  {id:'bwl30u',name:'Push-pull ladder 30',focus:'upper',cycle:true,mins:30,kind:'Ladder',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 25 min cap:<br>Push-ups 2-4-6-8-10-12, then back down to 2<br>The same number of rope rows after every rung<br>40 skips between rungs'},
+  {id:'bwe30l',name:'Legs EMOM 28',focus:'legs',cycle:true,mins:30,kind:'EMOM',of:28,dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>EMOM 28, 7 rounds of:<br>Min 1 — 15 air squats<br>Min 2 — 10 reverse lunges each leg<br>Min 3 — 40 skips<br>Min 4 — 20 sit-ups'},
+  {id:'bwl30l',name:'Squat ladder 30',focus:'legs',cycle:true,mins:30,kind:'Ladder',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>Ladder, 25 min cap:<br>Air squats 10-20-30-40, then back down to 10<br>After every rung: 50 skips · 10 sit-ups'},
+  {id:'bwc30',name:'Chipper 30',focus:'full',cycle:true,mins:30,kind:'For time',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>For time, 25 min cap:<br>200 skips · 40 air squats · 30 push-ups · 30 sit-ups · 20 rope rows · 30 walking lunges · 200 skips'},
+  {id:'bwa30',name:'AMRAP 25',focus:'full',cycle:true,mins:30,kind:'AMRAP',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats · 10 push-ups<br>25 min, as many rounds as possible:<br>50 skips · 10 push-ups · 15 air squats · 10 rope rows · 10 sit-ups'},
+  {id:'bwl20u',name:'Upper ladder 20',focus:'upper',cycle:true,mins:20,kind:'Ladder',dur:'20 min',
+   text:'Warm-up, 2 min: easy skipping<br>Ladder, 18 min cap:<br>Push-ups 2-4-6-8-10, then back down to 2<br>The same number of rope rows after every rung · 30 skips between rungs'},
+  {id:'bw10a',name:'Ten-minute EMOM',cycle:true,focus:'upper',mins:10,kind:'EMOM',of:10,dur:'10 min',
    text:'Every minute for 10 minutes:<br>Odd — 40 skips<br>Even — 10 push-ups + 10 sit-ups'},
-  {id:'bw10b',name:'Ladder 10',focus:'legs',mins:10,kind:'AMRAP',dur:'10 min',
+  {id:'bw10b',name:'Ladder 10',cycle:true,focus:'legs',mins:10,kind:'AMRAP',dur:'10 min',
    text:'10 min, climbing ladder:<br>2 push-ups · 4 squats · 6 sit-ups, then 4 · 8 · 12, then 6 · 12 · 18 … as far as you get'},
-  {id:'bw10c',name:'Double Tabata',focus:'full',mins:10,kind:'Intervals',dur:'10 min',
+  {id:'bw10c',name:'Double Tabata',cycle:true,focus:'full',mins:10,kind:'Intervals',dur:'10 min',
    text:'20 s on · 10 s off × 8, twice, 1 min between:<br>1 — skipping<br>2 — push-ups and sit-ups, alternating'}
 ].map(w=>Object.assign({group:'bw',needs:[],rope:true},w));
 WODS.push.apply(WODS,BW_SESS);
@@ -4311,7 +4353,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 4';
+const APP_VERSION='18 Dec 2026 · 5';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -5124,7 +5166,7 @@ function sessionBody(s,ctxId,d){
   } else if(s.kind==='cond'||condWorkout(s.id,d)){
     const w=condWorkout(s.id,d), dsC=localDateStr(d), DC=logFor(dsC,s.id)?null:(dayDraft(dsC,s.id,ctxId,false)||freshLog(s,dsC,s.id,ctxId));
     body='<div class="fin" style="margin-top:4px;"><div class="fin-top"><div class="fin-kind">'+esc(w.kind)+'</div><div class="fin-dur">'+esc(w.dur)+'</div></div>'+
-      (w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+(w.bw?bwHtml(w.text):wodHtml(w.text))+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'&&!w.bw?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
+      (w.bw&&DC?bwBar(dsC,s.id,w):'')+(w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+(w.bw?bwHtml(w.text):wodHtml(w.text))+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'&&!w.bw?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
       (w.metcon||w.cx||w.bw?'':s.kind==='cond'||!indoorAt(d)?ropeNotes(d)+'<div class="fin-why">'+esc(handText(ROPE_WHY,'bare'))+'</div>':'<div class="fin-why">Same effort as the run would have been — easy means conversational, hard means hard.</div>')+(DC&&DC.fin?inlFinBoxes(DC,dsC,s.id,ctxId,w.text,w.bw?'session':false):'')+'</div>';
   } else {
     const rs=runSeries(), last=rs[rs.length-1], prev=rs.length>1?rs[rs.length-2]:null, ri=runInfo(s,d);
