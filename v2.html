@@ -1598,11 +1598,12 @@ function ropeFor(sid,d){ return ROPE_POOL[mod(weekIdx(d)+(sid==='rope2'?3:0),ROP
 function bwHtml(t){ return String(t).split('<br>').map(l=>{ const i=l.indexOf(':'); return '<div style="margin:4px 0;">'+(i>0&&i<40?'<b>'+l.slice(0,i+1)+'</b>'+l.slice(i+1):l)+'</div>'; }).join(''); }
 function bwFor(sid,d){
   const cap=capFor(SESSIONS[sid],d), mins=cap===30?20:cap===45?30:40, L=BW_SESS.filter(w=>w.mins===mins);
-  const want={heavy:'legs',volume:'full'}[sid]||'upper', M=L.filter(x=>x.focus===want), P=M.length?M:L, w=P[mod(weekIdx(d),P.length)];
+  const want={heavy:'legs',volume:'full',upper:'upper',upper2:'upper',hybrid:'upper'}[sid]||'full', M=L.filter(x=>x.focus===want), P=M.length?M:L;
+  const w=P[mod(weekIdx(d)+(SESSIONS[sid]&&SESSIONS[sid].kind==='cond'?1:0),P.length)];   // a conditioning day takes the other one of its focus
   return w?Object.assign({},w,{bw:true}):null;
 }
 function condWorkoutBase(sid,d){
-  if(SESSIONS[sid]&&SESSIONS[sid].kind==='strength'&&ctxForDate(d)==='bare'&&ST.rope!==false)return bwFor(sid,d);
+  if(SESSIONS[sid]&&(SESSIONS[sid].kind==='strength'||SESSIONS[sid].kind==='cond')&&ctxForDate(d)==='bare'&&ST.rope!==false)return bwFor(sid,d);
   if(sid==='metcon')return metconFor(d);
   if(sid==='complex')return complexFor(d);
   if(SESSIONS[sid]&&SESSIONS[sid].kind==='cond')return ropeFor(sid,d);
@@ -3695,6 +3696,18 @@ const BW_SESS=[
    text:'For time, 20 min cap:<br>150 skips · 40 air squats · 30 sit-ups · 20 push-ups · 40 walking lunges · 150 skips'},
   {id:'bw20c',name:'Upper burner',focus:'upper',mins:20,kind:'AMRAP',dur:'20 min',
    text:'20 min, as many rounds as possible:<br>10 push-ups · 10 rope rows (legs resist) · 50 skips · 10 V-ups'},
+  {id:'bw40d',name:'Push-pull pyramid',focus:'upper',mins:40,kind:'Session',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — pyramid, rest as needed: push-ups 2-4-6-8-10-8-6-4-2, 6 rope rows after every rung<br>B — 3 rounds: 10 pike push-ups · 30 s hollow hold · 15 sit-ups<br>C — Tabata (20 s on · 10 s off × 8): skipping<br>Finish: 2 × 30 s side plank each side'},
+  {id:'bw40e',name:'Legs + rope EMOM',focus:'legs',mins:40,kind:'Session',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 lunges<br>A — 5 rounds, rest 60 s: 20 air squats · 12 reverse lunges each leg · 15 single-leg glute bridges each side<br>B — EMOM 10: odd 15 squat jumps · even 50 skips<br>C — 3 rounds: 20 sit-ups · 30 s plank'},
+  {id:'bw40f',name:'EMOM 30 + core',focus:'full',mins:40,kind:'EMOM',dur:'40 min',
+   text:'Warm-up, 5 min: easy skipping · 10 squats · 10 push-ups<br>A — EMOM 30, 6 rounds of: min 1 — 50 skips · min 2 — 12 push-ups · min 3 — 15 air squats · min 4 — 12 rope rows · min 5 — 30 s plank<br>B — 3 rounds: 15 V-ups · 30 s hollow hold'},
+  {id:'bw30d',name:'Push-pull EMOM + abs',focus:'upper',mins:30,kind:'Session',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 push-ups<br>A — EMOM 16: odd 12 push-ups · even 12 rope rows<br>B — 3 rounds: 15 V-ups · 30 s hollow hold · 20 bicycle crunches'},
+  {id:'bw30e',name:'Squat ladder',focus:'legs',mins:30,kind:'Session',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — ladder: air squats 10-20-30-40-30-20-10, 50 skips between rungs<br>B — 3 rounds: 12 split squats each leg · 20 sit-ups'},
+  {id:'bw30f',name:'AMRAP 20 + core',focus:'full',mins:30,kind:'AMRAP',dur:'30 min',
+   text:'Warm-up, 3 min: easy skipping · 10 squats<br>A — 20 min, as many rounds as possible: 50 skips · 10 push-ups · 15 air squats · 10 rope rows · 10 sit-ups<br>Finish: 2 × 30 s side plank each side'},
   {id:'bw10a',name:'Ten-minute EMOM',focus:'upper',mins:10,kind:'EMOM',dur:'10 min',
    text:'Every minute for 10 minutes:<br>Odd — 40 skips<br>Even — 10 push-ups + 10 sit-ups'},
   {id:'bw10b',name:'Ladder 10',focus:'legs',mins:10,kind:'AMRAP',dur:'10 min',
@@ -4297,7 +4310,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 2';
+const APP_VERSION='18 Dec 2026 · 3';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -4695,7 +4708,7 @@ function renderAdjust(){
   const lift=s.kind==='strength'&&CONTEXTS[ctxId].strength!=='none', emom=lift&&EMOM_LAYOUT[s.id]&&EMOM_CTX.indexOf(ctxId)>-1;
   sheetOpen('<div class="sheet-t">Adjust today</div><div class="sheet-s">'+esc(s.label)+(lift?' · about '+sessionMins(s,ctxId,d)+' min':'')+'</div>'+
     (fourthChips(s.id,d)?'<div class="opt"><div class="opt-k">This session</div>'+fourthChips(s.id,d).replace(/pickFourth\(/g,'closeSheet();pickFourth(')+'</div>':'')+
-    (lift&&ctxId==='bare'&&condWorkout(s.id,d)?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'40 min'],[45,'30 min'],[30,'20 min']],cap,v=>'setCap('+CA+','+v+')')+'</div>':
+    ((condWorkout(s.id,d)||{}).bw?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'40 min'],[45,'30 min'],[30,'20 min']],cap,v=>'setCap('+CA+','+v+')')+'</div>':
      lift?'<div class="opt"><div class="opt-k">Time</div>'+seg([[0,'Full'],[45,'45 min'],[30,'30 min']],cap,v=>'setCap('+CA+','+v+')')+
       (cap?'<div class="hintl">'+(cap===30?'The main lifts at 2 hard sets each, plus whatever extras fit.':'The main lifts in full, the extras that fit, a shorter finisher.')+'</div>':'')+'</div>':'')+
     (emom?'<div class="opt"><div class="opt-k">Layout</div>'+seg([['pairs','Pairs'],['straight','Straight sets']],emomOn(s,ctxId,d)?'pairs':'straight',v=>'setDayStyle('+CA+',\''+v+'\')')+
@@ -4942,7 +4955,7 @@ function renderToday(){
 }
 function todayCard(ti,d,dateStr,slot,isD){
   const c=CONTEXTS[CTX], s=SESSIONS[slot.id], ds=localDateStr(d), done=logFor(ds,s.id), canLog=s.kind!=='strength'||c.strength!=='none', A=ti+',\''+s.id+'\'';
-  const bwd=s.kind==='strength'&&!!condWorkout(s.id,d), lift=s.kind==='strength'&&c.strength!=='none'&&!bwd;
+  const bwd=!!(condWorkout(s.id,d)||{}).bw, lift=s.kind==='strength'&&c.strength!=='none'&&!bwd;
   let meta='';
   if(slot.race)meta='Race day. Enjoy it.';
   else if(lift){ const n=sessionLayout(s,CTX,d).filter(b=>!b.skip).reduce((a,b)=>a+b.pats.length,0); meta='~'+sessionMins(s,CTX,d)+' min · '+n+' exercises · '+blockRPE().replace(/^Week \d — /,''); }
@@ -5110,7 +5123,7 @@ function sessionBody(s,ctxId,d){
   } else if(s.kind==='cond'||condWorkout(s.id,d)){
     const w=condWorkout(s.id,d), dsC=localDateStr(d), DC=logFor(dsC,s.id)?null:(dayDraft(dsC,s.id,ctxId,false)||freshLog(s,dsC,s.id,ctxId));
     body='<div class="fin" style="margin-top:4px;"><div class="fin-top"><div class="fin-kind">'+esc(w.kind)+'</div><div class="fin-dur">'+esc(w.dur)+'</div></div>'+
-      (w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+(w.bw?bwHtml(w.text):wodHtml(w.text))+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
+      (w.name?'<div class="ex-name" style="margin:0 0 4px;">'+esc(w.name)+'</div>':'')+'<div class="fin-body">'+(w.bw?bwHtml(w.text):wodHtml(w.text))+'</div>'+(w.metcon||w.cx?'<div class="fin-why">'+esc(w.cx?COMPLEX_WARM:METCON_WARM)+'</div>':s.kind==='cond'&&!w.bw?'<div class="fin-why">'+handText(ROPE_WARM,'bare')+'</div>':'')+
       (w.metcon||w.cx||w.bw?'':s.kind==='cond'||!indoorAt(d)?ropeNotes(d)+'<div class="fin-why">'+esc(handText(ROPE_WHY,'bare'))+'</div>':'<div class="fin-why">Same effort as the run would have been — easy means conversational, hard means hard.</div>')+(DC&&DC.fin?inlFinBoxes(DC,dsC,s.id,ctxId,w.text,w.bw?'session':false):'')+'</div>';
   } else {
     const rs=runSeries(), last=rs[rs.length-1], prev=rs.length>1?rs[rs.length-2]:null, ri=runInfo(s,d);
