@@ -1737,8 +1737,10 @@ function schedule(){
   }
   return {slots,unplaced,doubles};
 }
-function snapshot(){ if(isManual())return; const {slots,doubles}=schedule(); const P=pins();
-  slots.forEach((s,i)=>{ if(s)P[i]=s.id; }); doubles.forEach((s,i)=>{ if(s)P['d'+i]=s.id; }); save(); }
+// Runs before every move, also in a week already rearranged: a session the app placed itself has to be
+// written down before it can be moved. Paused days keep whatever was pinned there.
+function snapshot(){ const {slots,doubles}=schedule(), P=pins(), off=weekPaused();
+  slots.forEach((s,i)=>{ if(off[i])return; if(s)P[i]=s.id; else delete P[i]; if(doubles[i])P['d'+i]=doubles[i].id; else delete P['d'+i]; }); save(); }
 // A logged session belongs to its date; moving it would orphan the log.
 function loggedAt(i){ const sl=schedule().slots[i]; return sl&&logFor(localDateStr(dayDate(i)),sl.id)?sl:null; }
 function lockedMsg(i){ toast(DOW[i]+' is logged — delete the log first to move it'); }
@@ -1813,14 +1815,16 @@ function pushSession(i){ if(loggedAt(i)){ lockedMsg(i); return; }
 // Skip: gone for this week, not quietly re-placed on another day.
 function clearDay(i){ if(loggedAt(i)){ lockedMsg(i); return; }
   const sl=schedule().slots[i]; if(!sl)return;
+  snapshot();
   if(!ST.skips[weekKey()])ST.skips[weekKey()]=[];
   if(ST.skips[weekKey()].indexOf(sl.id)<0)ST.skips[weekKey()].push(sl.id);
-  snapshot(); delete pins()[i]; lonePromote(pins(),i); save(); renderAll(); toast(SESSIONS[sl.id].label+' skipped this week'); }
+  delete pins()[i]; lonePromote(pins(),i); save(); renderAll(); toast(SESSIONS[sl.id].label+' skipped this week'); }
 function skipDouble(i){
   const dbl=schedule().doubles[i]; if(!dbl)return;
+  snapshot();
   if(!ST.skips[weekKey()])ST.skips[weekKey()]=[];
   if(ST.skips[weekKey()].indexOf(dbl.id)<0)ST.skips[weekKey()].push(dbl.id);
-  snapshot(); delete pins()['d'+i]; save(); renderAll(); toast(SESSIONS[dbl.id].label+' skipped this week'); }
+  delete pins()['d'+i]; save(); renderAll(); toast(SESSIONS[dbl.id].label+' skipped this week'); }
 function resetWeek(){ delete ST.pins[weekKey()]; delete ST.skips[weekKey()]; save(); renderAll(); toast('Back to automatic'); }
 function unskip(id){ const a=ST.skips[weekKey()]||[]; ST.skips[weekKey()]=a.filter(x=>x!==id); save(); renderAll(); toast(SESSIONS[id].label+' back in the week'); }
 // Pull any not-yet-done session of this week onto day i. If it sits on another
@@ -4353,7 +4357,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='18 Dec 2026 · 6';
+const APP_VERSION='23 Dec 2026 · 1';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
