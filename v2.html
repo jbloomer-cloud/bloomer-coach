@@ -2134,7 +2134,7 @@ function dropAt(j){
   if(!r.ok){ toast(DOW[j]+': '+r.why); return; }
   const from=MOVE.from, dbl=MOVE.dbl; MOVE=null; doMove(from,j,dbl);
 }
-function closeSheet(){ SHEETDAY=-1; document.getElementById('sheet').classList.remove('open'); }
+function closeSheet(){ SHEETDAY=-1; const el=document.getElementById('sheet'); el.classList.remove('open'); el.style.zIndex=''; }
 
 // ══ SESSION LOGGING ══
 // Writes into ST.sessions / ST.runs in exactly the shape migrateFromV1 produces,
@@ -2416,9 +2416,26 @@ function fromExisting(x,s,ds,sid,ctxId){
   const u=ST.unit||'kg';
   return {ds:ds,sid:sid,ctx:x.ctx||ctxId,kind:'strength',notes:x.notes||'',edit:true,km:'',mins:'',secs:'',unit:u,
     emom:x.style==='emom',clock:x.clock||null,
-    ex:(x.exercises||[]).map(e=>({name:e.name,pattern:e.pattern||null,match:e.match||null,scheme:e.scheme||'',swappedFrom:e.swappedFrom||undefined,
+    ex:(x.exercises||[]).map(e=>({name:e.name,pattern:e.pattern||null,match:e.match||null,scheme:e.scheme||'',swappedFrom:e.swappedFrom||undefined,feel:e.feel,odd:e.odd,
       sets:(e.sets||[]).map(t=>({reps:t.reps?String(t.reps):'',kg:toDisp(t.kg,u)}))})),
-    fin:x.finisher?{kind:x.finisher.kind,score:x.finisher.score?String(x.finisher.score):'',reps:x.finisher.reps?String(x.finisher.reps):'',note:x.finisher.note||'',kg:x.finisher.kg||''}:null};
+    fin:x.finisher?{kind:x.finisher.kind,name:x.finisher.name,done:x.finisher.done,skipped:x.finisher.skipped,score:x.finisher.score?String(x.finisher.score):'',reps:x.finisher.reps?String(x.finisher.reps):'',note:x.finisher.note||'',kg:x.finisher.kg||''}:null};
+}
+// Planned for that day but not in the saved log: exercises whose sets were never ticked, and the finisher.
+function logMissed(L){
+  const s=SESSIONS[L.sid]; if(!L.edit||!s||s.kind!=='strength'||L.kind!=='strength'||(L.ex.length&&!L.ex.some(e=>e.pattern)))return {ex:[],fin:null};
+  const F=freshLog(s,L.ds,L.sid,L.ctx);
+  return {ex:(F.ex||[]).filter(e=>!L.ex.some(x=>x.pattern===e.pattern||x.name===e.name)),fin:L.fin?null:F.fin};
+}
+function logAddMissed(i){ const e=logMissed(LOG).ex[i]; if(!e)return; delete e.skip; delete e.blk; LOG.ex.push(e); renderLog(); toast('Added '+e.name+' — check the numbers, then save'); }
+function logAddFin(){ const f=logMissed(LOG).fin; if(!f)return; f.done=true; LOG.fin=f; renderLog(); }
+function logAddOther(){ ADDX={ds:LOG.ds,sid:LOG.sid,ctx:LOG.ctx,g:null,log:true}; renderAddEx(); const el=document.getElementById('sheet'); el.style.zIndex=410; el.classList.add('open'); }
+function missedHtml(){
+  const m=logMissed(LOG); if(!LOG.edit)return '';
+  return '<div class="lgex"><div class="lgex-n">'+(m.ex.length||m.fin?'Not logged':'Did something else too?')+'</div>'+
+    (m.ex.length||m.fin?'<div class="lg-last" style="margin-bottom:8px;">In the plan but not saved. Tap what you did to add it.</div>':'')+
+    m.ex.map((e,i)=>'<button class="lgadd" style="text-align:left;margin-bottom:8px;" onclick="logAddMissed('+i+')">+ '+esc(e.name)+' · '+e.sets.length+' × '+esc((e.sets[0]||{}).pr||'')+'</button>').join('')+
+    (m.fin?'<button class="lgadd" style="text-align:left;margin-bottom:8px;" onclick="logAddFin()">+ Finisher · '+esc(m.fin.kind)+'</button>':'')+
+    '<button class="lgadd" onclick="logAddOther()">+ Add another exercise</button></div>';
 }
 function openLog(i,sidX){
   const {slots}=schedule(), slot=sidX?{id:sidX}:slots[i];
@@ -2814,7 +2831,7 @@ function renderLog(){
     const U=L.unit||'kg';
     h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><div class="ctitle" style="flex:1;">This gym uses</div>'+
       ['kg','lb'].map(u=>'<button class="chip'+(U===u?' active':'')+'" onclick="logUnit(\''+u+'\')">'+u+'</button>').join('')+'</div>';
-    h+='<div class="lg-hint">Grey numbers are the plan. Type over them, or tick a set to take the plan as it is.'+
+    h+='<div class="lg-hint">'+(L.edit?'Change any number, then save. Grey numbers are the plan and are saved unless you type over them or remove the set.':'Grey numbers are the plan. Type over them, or tick a set to take the plan as it is.')+
       (L.ex.some(e=>e.sets.some(t=>t.done))?' You ticked sets in the session view — only ticked sets are saved.':'')+'</div>';
     h+=L.ex.map((e,i)=>{
       const last=lastExLog(e.name,logKey(L.ds,L.sid));
@@ -2840,6 +2857,7 @@ function renderLog(){
           '<input class="lgi" type="number" inputmode="decimal" step=".5" value="'+esc(t.kg)+'" placeholder="'+esc(t.pk||(L.ctx==='minimal'||L.ctx==='bare'?'bw':U))+'" oninput="logIn('+i+','+j+',\'kg\',this)">'+
           '<button class="lgx" onclick="delLogSet('+i+','+j+')">✕</button></div>').join('')+
         '<button class="lgadd" onclick="addLogSet('+i+')">+ Add set</button></div>'; }).join('');
+    h+=missedHtml();
     if(L.emom)h+='<div class="lgex"><div class="lgex-n">Kept to the clock?</div>'+
       '<div class="lg-last">Did every set start on time? If heavy blocks keep slipping, the rest is too short for you.</div>'+
       '<div style="display:flex;gap:8px;margin-top:8px;">'+[['yes','Yes, all of it'],['no','No, it slipped']].map(o=>
@@ -2862,9 +2880,10 @@ function renderLog(){
   }
   h+='<div class="lgex"><div class="lgex-n">Session note</div>'+
     '<textarea class="lgt" rows="2" style="margin-top:8px;" placeholder="Anything worth remembering" oninput="logNote(this)">'+esc(L.notes)+'</textarea></div>'+
-    '<button class="btn btn-p" style="margin-top:4px;" onclick="saveLog()">Save session</button>'+
+    '<button class="btn btn-p" style="margin-top:4px;" onclick="if(okLeftOut(LOG))saveLog()">'+(L.edit?'Save changes':'Save session')+'</button>'+
+    (L.edit?'<button class="btn btn-g" style="margin-top:8px;" onclick="closeLog()">Close without saving</button>':
     '<button class="btn btn-g" style="margin-top:8px;" onclick="closeLog()">Close — keep my draft</button>'+
-    '<button class="btn btn-g" style="margin-top:8px;color:var(--red);" onclick="discardLog()">Throw the draft away</button>';
+    '<button class="btn btn-g" style="margin-top:8px;color:var(--red);" onclick="discardLog()">Throw the draft away</button>');
   document.getElementById('logBody').innerHTML=h;
   if(L.kind==='run')paintPace();
 }
@@ -3025,8 +3044,12 @@ function finishSession(i,sidX){
 // session is logged as planned (prefilled weights and reps); with one, ticked sets only.
 // Runs live on Strava, so a run can be marked done without a distance.
 function sheetRefresh(){ if(SHEETDAY>-1&&document.getElementById('sheet').classList.contains('open'))openDay(SHEETDAY); }
+// Ticked some sets but left whole exercises without a tick? Those would not be saved, so ask first.
+function leftOut(D){ const X=D&&!D.edit&&D.kind==='strength'?D.ex||[]:[], any=e=>(e.sets||[]).some(t=>t.done);
+  return X.some(any)?X.filter(e=>!e.skip&&(e.sets||[]).length&&!any(e)).map(e=>e.name):[]; }
+function okLeftOut(D){ const n=leftOut(D); return !n.length||confirm(n.length+(n.length>1?' exercises have':' exercise has')+' no sets ticked and will not be saved:\n\n'+n.join('\n')+'\n\nFinish without '+(n.length>1?'them':'it')+'?'); }
 function finishAt(i,sid){ if(isRun(sid))return runDone(i,sid);
-  const ds=localDateStr(dayDate(i)); finishSession(i,sid); sheetRefresh();
+  const ds=localDateStr(dayDate(i)); if(!okLeftOut(ST.drafts[logKey(ds,sid)]))return; finishSession(i,sid); sheetRefresh();
   const prs=sessionPRs(findLog(ds,sid)); if(prs.length)setTimeout(()=>toast('New best: '+prs.map(x=>x.name+' '+x.cur+' kg').join(' · ')),900);
   const l=findLog(ds,sid), bare=l&&(l.exercises||[]).some(e=>!BW_EX[e.name]&&e.sets.some(t=>!(parseFloat(t.kg)>0)));
   if(bare)setTimeout(()=>toast('Logged. Add the weights you used in Edit log, so next time builds from them'),1600); }
@@ -3050,6 +3073,7 @@ function finishDraft(ds,sid){
   const D=ST.drafts[logKey(ds,sid)]; if(!D)return;
   if(isRun(sid)){ if(!findRunLog(ds,sid))ST.runs.push({date:ds,sid:sid,ctx:D.ctx,km:0,paceSec:null,strava:true,notes:''});
     delete ST.drafts[logKey(ds,sid)]; save(); renderAll(); toast(SESSIONS[sid].label+' marked done'); return; }
+  if(!okLeftOut(D))return;
   LOG=D; saveLog();
 }
 function draftsCard(){
@@ -3101,7 +3125,7 @@ function renderAddEx(){
 function addedPat(e){ if(e.mus&&PATTERNS[e.mus])return e.mus; const n=e.name||'';
   return /row|pulldown|pull-up|chin/i.test(n)?'pull2':/press|squat|deadlift|RDL|lunge|split|step-up|hip thrust|dip/i.test(n)?'chest2':'x1'; }
 function addExTo(name,mus){
-  const X=ADDX, D=extraDraft(X.ds,X.sid,X.ctx), unit=D.unit||ST.unit||'kg';
+  const X=ADDX, D=X.log&&LOG?LOG:extraDraft(X.ds,X.sid,X.ctx), unit=D.unit||ST.unit||'kg';
   const base=mus&&PAT_SCHEME[mus]&&PAT_SCHEME[mus][X.ctx], sc=base?base.replace(' · superset with triceps',''):'3 × 8–12';
   const pr=prescribe(name,addedPat({name:name,mus:mus}),sc,unit), sets=[];
   for(let j=0;j<pr.n;j++)sets.push({reps:String(pr.reps),kg:pr.kg||'',st:pr.kind==='start'||undefined});
@@ -3114,13 +3138,13 @@ function pickAddEx(i){
   const X=ADDX; if(!X)return; let name;
   if(i<0){ const el=document.getElementById('addExTxt'); name=el?String(el.value).trim():''; if(!name){ toast('Type an exercise first'); return; } }
   else name=X.list[i];
-  addExTo(name,i<0?null:X.g); renderAll(); toast('Added '+name); renderAddEx();
+  addExTo(name,i<0?null:X.g); if(X.log)renderLog(); else renderAll(); toast('Added '+name); renderAddEx();
 }
 // Arms & shoulders in one tap: a curl, a triceps move and a lateral raise that fit your hand stages.
 function addArms(){
   const X=ADDX, d=parseD(X.ds);
   [['biceps2','biceps'],['triceps2','triceps'],['lateral','lateral']].forEach(q=>addExTo(exFor(q[0],X.ctx,d).name,q[1]));
-  closeSheet(); renderAll(); toast('Arms & shoulders added');
+  closeSheet(); if(X.log)renderLog(); else renderAll(); toast('Arms & shoulders added');
 }
 function removeAdded(ds,sid,p){
   const D=ST.drafts[logKey(ds,sid)]; if(!D)return;
@@ -3158,6 +3182,7 @@ function extraCard(ti,slot){
 }
 function finishExtra(ds){
   const D=ST.drafts[logKey(ds,'extra')]; if(!D)return;
+  if(!okLeftOut(D))return;
   const old=findLog(ds,'extra'), keep=old?JSON.parse(JSON.stringify(old.exercises||[])):[];
   LOG=D; saveLog();
   const now=findLog(ds,'extra'); if(now&&keep.length&&now!==old){ now.exercises=keep.concat(now.exercises); save(); renderAll(); }
@@ -4446,7 +4471,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='23 Dec 2026 · 3';
+const APP_VERSION='23 Dec 2026 · 4';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
