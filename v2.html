@@ -799,10 +799,14 @@ const SESSIONS={
   run_q:{id:'run_q',label:'Quality run',kind:'run',rtype:'q',core:false,priority:4},
   run_e:{id:'run_e',label:'Easy run',kind:'run',rtype:'e',core:false,priority:6},
   run_l:{id:'run_l',label:'Long run',kind:'run',rtype:'l',core:false,priority:3},
-  run_e2:{id:'run_e2',label:'Easy run',kind:'run',rtype:'e',core:false,priority:7}
+  run_e2:{id:'run_e2',label:'Easy run',kind:'run',rtype:'e',core:false,priority:7},
+  // Never planned by the app: you put it on a day with Change session. It holds anywhere and is not counted as a run.
+  hike:{id:'hike',label:'Hike',kind:'run',rtype:'h',core:false,priority:9}
 };
 // What each run type means. Runna (if used) decides the actual session.
 const RUN_TYPES={
+  h:{blurb:'Hours on your feet with climb. It does the job of the long run and is hard on the quads, so give the legs a day or two before squatting or deadlifting heavy.',
+     build:'Steady all day — you should be able to talk. Eat and drink every hour.'},
   q:{blurb:'The run that makes you faster. Keep it the day after a rest or easy day.',
      build:'Intervals or tempo — e.g. 6 × 3 min brisk, 2 min easy',
      marathon:'Threshold or marathon-pace work — the session that sets your race',
@@ -1067,7 +1071,7 @@ function runAdherence(n,ws){
   let planned=0,done=0;
   if(!ST.runs.some(r=>r&&r.sid))return {planned:0,done:0};
   for(let i=1;i<=n;i++){ const w=addDays(ws,-7*i), k=localDateStr(w), ke=localDateStr(addDays(w,7));
-    planned+=shapeAtRuns(w); done+=ST.runs.filter(r=>r&&r.date>=k&&r.date<ke).length; }
+    planned+=shapeAtRuns(w); done+=ST.runs.filter(r=>r&&r.sid!=='hike'&&r.date>=k&&r.date<ke).length; }
   return {planned:planned,done:done};
 }
 function shapeAtRuns(ws){ const ph=phaseAt(ws); let leg=legAt(ws); const v=parseInt(leg&&leg.runs); return isNaN(v)?ph.runs:v; }
@@ -1242,6 +1246,7 @@ function exSchemeBase(p,v,s,ctxId,d){
 }
 function runInfo(s,d){
   const t=RUN_TYPES[s.rtype]||RUN_TYPES.e;
+  if(s.rtype==='h')return {detail:t.build,blurb:t.blurb};
   if(ST.runna)return {detail:'Do the Runna session for today',blurb:t.runna};
   const ph=phaseAt(d);
   return {detail:ph.id==='race'&&ph.dist==='marathon'?t.marathon:t.build,blurb:t.blurb};
@@ -1687,6 +1692,7 @@ function isManual(){ return Object.keys(pins()).length>0; }
 function liftLike(id){ return SESSIONS[id].kind==='strength'||id==='metcon'||id==='complex'; }
 function canHold(id,ctxId){
   const s=SESSIONS[id],c=CONTEXTS[ctxId];
+  if(id==='hike')return true;
   if(id==='complex')return c.strength!=='none';
   if(s.kind==='cond')return true;
   if(s.kind==='strength')return c.strength!=='none';
@@ -1805,7 +1811,7 @@ function doMove(from,to,fromDbl){
 function lonePromote(P,i){ if(!P[i]&&P['d'+i]){ P[i]=P['d'+i]; delete P['d'+i]; } }
 function dayGone(i){ const t=new Date(); t.setHours(0,0,0,0); return dayDate(i)<t; }
 // a hard run and a leg-heavy lift on one day: say so once
-function legsWarn(run,lift){ return (run==='run_q'||run==='run_l')&&(lift==='heavy'||lift==='volume')?' — run first, keep the lift\'s legs light':''; }
+function legsWarn(run,lift){ return (run==='run_q'||run==='run_l'||run==='hike')&&(lift==='heavy'||lift==='volume')?' — run first, keep the lift\'s legs light':''; }
 function pushSession(i){ if(loggedAt(i)){ lockedMsg(i); return; }
   snapshot(); const P=pins(); const id=P[i]; if(!id)return;
   for(let step=1;step<7;step++){ const t=(i+step)%7;
@@ -1827,25 +1833,59 @@ function skipDouble(i){
   delete pins()['d'+i]; save(); renderAll(); toast(SESSIONS[dbl.id].label+' skipped this week'); }
 function resetWeek(){ delete ST.pins[weekKey()]; delete ST.skips[weekKey()]; save(); renderAll(); toast('Back to automatic'); }
 function unskip(id){ const a=ST.skips[weekKey()]||[]; ST.skips[weekKey()]=a.filter(x=>x!==id); save(); renderAll(); toast(SESSIONS[id].label+' back in the week'); }
-// Pull any not-yet-done session of this week onto day i. If it sits on another
-// day, the two swap; if it was carried (no day could hold it), it lands here and
-// whatever was here re-flows to a free day.
-function bringHere(id,i){
-  if(loggedAt(i)){ lockedMsg(i); return; }
-  if(pauseAt(dayDate(i))){ toast(DOW[i]+' is paused'); return; }
-  if(!canHold(id,DAY_CTX[i])){ toast(CONTEXTS[DAY_CTX[i]].label+' cannot hold '+SESSIONS[id].label); return; }
-  const {slots}=schedule(), from=slots.findIndex(x=>x&&x.id===id);
-  if(from===i)return;
-  if(from>-1){ moveSession(from,i); return; }
-  snapshot(); const P=pins(); P[i]=id; save(); renderAll(); toast(SESSIONS[id].label+' → '+DOW[i]);
+// ══ CHANGE SESSION — make a day any session you like, without touching settings or the rest of the week.
+// Already in the week? The two days swap. Not in the week? It replaces what was there, for this week only. ══
+const CHANGE_GROUPS=[['Lift',['heavy','volume','upper','hybrid','upper2']],['Conditioning',['metcon','complex','rope']],['Run or hike',['run_q','run_e','run_l','hike']]];
+// What choosing id for day i would do: use = the id to pin, from = the day it comes from, swap = the old session goes there.
+function changePlan(i,id,dbl){
+  const sc=schedule(), off=weekPaused(), cur=dbl?sc.doubles[i]:sc.slots[i], c=cur?cur.id:null, ds=j=>localDateStr(dayDate(j));
+  if(c===id||id==='run_e'&&c==='run_e2')return {cur:true};
+  if(!canHold(id,DAY_CTX[i]))return {bad:'needs other kit'};
+  if(id==='hike')return {use:id,from:-1};
+  const at=x=>{ for(let j=0;j<7;j++){ if(j===i||off[j])continue;
+    if(sc.slots[j]&&sc.slots[j].id===x&&!sc.slots[j].race&&!logFor(ds(j),x))return {j:j,d:false}; if(sc.doubles[j]&&sc.doubles[j].id===x&&!logFor(ds(j),x))return {j:j,d:true}; } return null; };
+  let use=id, f=at(id);
+  // changing a run to an easy one leaves the week's other easy run where it is
+  if(f&&id==='run_e'&&c&&!at('run_e2')){ use='run_e2'; f=null; }
+  if(!f)return {use:use,from:-1};
+  const swap=!!c&&c!=='hike'&&!dayGone(f.j)&&canHold(c,DAY_CTX[f.j])&&(f.d?liftLike(c):!sc.doubles[f.j]||isRun(c));
+  return {use:use,from:f.j,fromDbl:f.d,swap:swap};
 }
-// Sessions in this week that could come to day i: not already there, not logged.
-function bringable(i){
-  const {slots,unplaced}=schedule(), out=[];
-  slots.forEach((x,j)=>{ if(x&&j!==i&&!logFor(localDateStr(dayDate(j)),x.id))out.push({id:x.id,from:j}); });
-  unplaced.forEach(id=>out.push({id:id,from:-1}));
-  if(ST.rope!==false&&DAY_CTX[i]!=='full_gym'&&!slots.some(x=>x&&x.id==='rope')&&skipped().indexOf('rope')<0)out.push({id:'rope',from:-1,extra:true});
-  return out;
+// The choices for a day. A day with a run and a lift keeps one of each.
+function changeRows(i,dbl){
+  const sc=schedule(), both=!!sc.doubles[i];
+  return CHANGE_GROUPS.map(g=>{ const ids=g[1].filter(id=>dbl?liftLike(id):!both||isRun(id)); if(!ids.length)return '';
+    return '<div class="opt-k" style="margin:12px 0 8px;">'+g[0]+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+ids.map(id=>{ const p=changePlan(i,id,dbl);
+      const sub=p.cur?'on this day now':p.bad?p.bad:p.from<0?'':p.swap?'swaps with '+DOW[p.from]:'moves from '+DOW[p.from];
+      return '<button class="lgadd" style="text-align:left;margin:0;min-height:56px;'+(p.cur?'border-color:var(--ink);background:var(--cream2);':p.bad?'opacity:.45;':'')+'"'+(p.cur||p.bad?' disabled':'')+
+        ' onclick="changeTo('+i+',\''+id+'\','+(dbl?'true':'false')+')"><b>'+esc(id==='upper2'?'Upper 2':id==='metcon'?'WOD':SESSIONS[id].label)+'</b>'+(sub?'<span style="display:block;color:var(--ink4);">'+sub+'</span>':'')+'</button>'; }).join('')+'</div>'; }).join('');
+}
+function openChange(i,dbl){
+  const sc=schedule(), cur=dbl?sc.doubles[i]:sc.slots[i]; SHEETDAY=-1;
+  if(cur&&logFor(localDateStr(dayDate(i)),cur.id)){ lockedMsg(i); return; }
+  sheetOpen('<div class="sheet-t">Change '+DOW[i]+'\'s session</div><div class="sheet-s">'+(cur?'If it is already in the week, the days swap. If not, it replaces '+esc(SESSIONS[cur.id].label)+' this week.':'Pick anything for this day.')+'</div>'+
+    changeRows(i,dbl)+
+    (cur?'<button class="btn btn-g" style="margin-top:16px;" onclick="closeSheet();'+(dbl?'skipDouble':'clearDay')+'('+i+')">'+(dbl||sc.doubles[i]?'Skip it this week':'Make it a rest day')+'</button>':'')+
+    '<button class="btn btn-g" style="margin-top:8px;" onclick="closeSheet()">Close</button>');
+}
+function changeTo(i,id,dbl){
+  const sc=schedule(), cur=dbl?sc.doubles[i]:sc.slots[i], wk=weekKey();
+  if(cur&&logFor(localDateStr(dayDate(i)),cur.id)){ lockedMsg(i); return; }
+  if(pauseAt(dayDate(i))){ toast(DOW[i]+' is paused'); return; }
+  const p=changePlan(i,id,dbl); if(p.cur||p.bad)return;
+  const old=cur?cur.id:null, dk=old?logKey(localDateStr(dayDate(i)),old):null, dr=dk?ST.drafts[dk]:null;
+  if(dr&&(dr.ex||[]).some(e=>(e.sets||[]).some(t=>t.done))&&!confirm('You have ticked sets in '+SESSIONS[old].label+'. Change it and clear them?'))return;
+  const was={pins:JSON.stringify(ST.pins[wk]||null),skips:JSON.stringify(ST.skips[wk]||null)};
+  snapshot(); const P=pins(), k=dbl?'d'+i:i;
+  if(p.from>-1){ const fk=p.fromDbl?'d'+p.from:p.from; if(p.swap)P[fk]=old; else { delete P[fk]; if(!p.fromDbl)lonePromote(P,p.from); } }
+  P[k]=p.use;
+  let sk=(ST.skips[wk]||[]).filter(x=>x!==p.use);
+  const gone=old&&!p.swap&&old!=='hike'&&!Object.keys(P).some(x=>P[x]===old); if(gone&&sk.indexOf(old)<0)sk.push(old);
+  ST.skips[wk]=sk; if(dk)delete ST.drafts[dk];
+  save(); closeSheet(); renderAll();
+  toast(DOW[i]+' is now '+SESSIONS[p.use].label+(p.swap?'. '+SESSIONS[old].label+' → '+DOW[p.from]:gone?'. '+SESSIONS[old].label+' dropped this week':''));
+  toastBtn('Undo',()=>{ const put=(o,v)=>{ if(v==='null')delete o[wk]; else o[wk]=JSON.parse(v); }; put(ST.pins,was.pins); put(ST.skips,was.skips);
+    delete ST.drafts[logKey(localDateStr(dayDate(i)),p.use)]; if(dr)ST.drafts[dk]=dr; save(); renderAll(); toast('Back as it was'); });
 }
 function setDayCtx(i,k){ ST.dayCtx[localDateStr(dayDate(i))]=k; save(); renderAll();
   toast(DOW[i]+' → '+CONTEXTS[k].label); }
@@ -1884,7 +1924,7 @@ function weekLog(n){
   for(let i=n-1;i>=0;i--){
     const ws=addDays(m0,-7*i), k=localDateStr(ws), ke=localDateStr(addDays(ws,7));
     const lifts=ST.sessions.filter(s=>s&&s.date>=k&&s.date<ke&&s.sid!=='extra'&&((s.exercises||[]).length||s.sid==='metcon'||s.sid==='complex'||SESSIONS[s.sid]&&SESSIONS[s.sid].kind==='strength'&&s.finisher)).length;
-    const km=ST.runs.filter(r=>r&&r.date>=k&&r.date<ke).reduce((a,r)=>a+(parseFloat(r.km)||0),0);
+    const km=ST.runs.filter(r=>r&&r.sid!=='hike'&&r.date>=k&&r.date<ke).reduce((a,r)=>a+(parseFloat(r.km)||0),0);
     const cmin=(ST.cardio||[]).filter(c=>c&&c.date>=k&&c.date<ke).reduce((a,c)=>a+(parseInt(c.mins)||0),0);
     out.push({k:k,ws:ws,lifts:lifts,km:Math.round(km*10)/10,cmin:cmin,now:i===0});
   }
@@ -1934,7 +1974,7 @@ function dShort(ds){ const d=safeDate(ds); return d?d.getDate()+' '+MONTHS[d.get
 function runSeries(){
   const byWeek={};
   ST.runs.forEach(r=>{
-    const d=safeDate(r.date); if(!d)return;
+    const d=safeDate(r.date); if(!d||r.sid==='hike')return;
     const k=localDateStr(mondayOf(d));
     if(!byWeek[k])byWeek[k]={d:k,km:0,paceSum:0,n:0};
     byWeek[k].km+=parseFloat(r.km)||0;
@@ -1999,8 +2039,8 @@ function openDay(i,more){
     const canLog=s.kind!=='strength'||c.strength!=='none';
     if(!done&&canLog&&!slot.race)h+=doneBtns(i,ds,slot.id,4);
     h+='<div class="dayacts">'+
-      (canLog?'<button class="btn '+(done?'btn-p':'btn-g')+'" style="flex:2;" onclick="openLog('+i+')">'+(done?'Edit log':'Open the full log')+'</button>':'')+
-      (done?'':'<button class="btn btn-g" style="flex:1;" onclick="closeSheet();startMove('+i+')">Move</button>')+
+      (canLog?'<button class="btn '+(done?'btn-p':'btn-g')+'" style="flex:2;" onclick="openLog('+i+')">'+(done?'Edit log':'Full log')+'</button>':'')+
+      (done?'':'<button class="btn btn-g" style="flex:1;" onclick="closeSheet();startMove('+i+')">Move</button>'+(slot.race?'':'<button class="btn btn-g" style="flex:1;" onclick="openChange('+i+')">Change</button>'))+
       '<button class="btn btn-g" style="flex:1;" onclick="openDay('+i+','+(more?'false':'true')+')">'+(more?'Less':'More')+'</button></div>';
     if(done)h+='<div class="ex-note" style="margin-top:8px;">Logged, so it stays on this day.</div>';
     h+=cardioOn(ds).map(c=>'<div style="display:flex;align-items:center;gap:8px;margin-top:8px;"><div class="ex-note" style="margin:0;flex:1;">Easy cardio · '+esc(cardioTxt(c))+'</div>'+
@@ -2012,13 +2052,9 @@ function openDay(i,more){
         '<div class="ex-note" style="margin:0 0 8px;">Run first, lift after — or split them morning and evening.</div>'+
         (done2?loggedBlock(ds,dbl.id,s2.kind):sessionBody(s2,ctxId,d)+doneBtns(i,ds,dbl.id,4))+
         '<div class="dayacts"><button class="btn '+(done2?'btn-p':'btn-g')+'" style="flex:2;" onclick="openLog('+i+',\''+dbl.id+'\')">'+(done2?'Edit log':'Open the full log')+'</button>'+
-        (done2?'':'<button class="btn btn-g" style="flex:1;" onclick="closeSheet();startMove('+i+',true)">Move</button><button class="btn btn-g" style="flex:1;" onclick="skipDouble('+i+');closeSheet()">Skip</button>')+'</div>'; }
+        (done2?'':'<button class="btn btn-g" style="flex:1;" onclick="closeSheet();startMove('+i+',true)">Move</button><button class="btn btn-g" style="flex:1;" onclick="openChange('+i+',true)">Change</button><button class="btn btn-g" style="flex:1;" onclick="skipDouble('+i+');closeSheet()">Skip</button>')+'</div>'; }
   } else {
-    const br=bringable(i);
-    h+='<div class="sub" style="margin:-8px 0 12px;">Rest day.'+(br.length?' Want to train? Pick a session to do here:':'')+'</div>'+
-      br.map(b=>{ const ss=SESSIONS[b.id], okk=canHold(b.id,ctxId);
-        return '<button class="act" style="padding:12px 12px;'+(okk?'':'opacity:.45;')+'" onclick="bringHere(\''+b.id+'\','+i+');closeSheet()"><span class="ai"><span style="display:block;width:10px;height:10px;border-radius:99px;background:'+(ss.kind==='run'?'var(--green)':ss.kind==='strength'?'var(--accent)':'var(--lime)')+';"></span></span>'+
-          '<span>'+esc(ss.label)+'<small>'+(b.extra?'extra — no kit, 20–30 min':b.from>-1?'from '+DOW[b.from]:'not on any day this week')+(okk?'':' · needs different kit')+'</small></span></button>'; }).join('')+
+    h+='<div class="sub" style="margin:-8px 0 0;">Rest day. Want to train? Pick a session:</div>'+changeRows(i,false)+
       '<div class="dayacts"><button class="btn btn-g" style="flex:1;" onclick="openDay('+i+','+(more?'false':'true')+')">'+(more?'Less':'Equipment and more')+'</button></div>';
   }
   if(more&&!pzd){
@@ -4357,7 +4393,7 @@ function applyImport(){
 }
 // Shown at the foot of Settings and in the sheet's Debug tab, so it is clear which version a phone runs.
 // Bump it with every change (date · that day's number).
-const APP_VERSION='23 Dec 2026 · 1';
+const APP_VERSION='23 Dec 2026 · 2';
 // ══ COACH SYNC — your whole history, sent to your own Google Sheet the coach can read ══
 // One plain POST to your own Apps Script, a few seconds after any change and when you leave the
 // app. Never blocks anything, fails silently; the next change sends again. Each send replaces
@@ -4503,7 +4539,7 @@ function syncTrends(){
       const lk=e.name+'|'+k, top=e.sets.reduce((a,t)=>(parseFloat(t.kg)||0)>(parseFloat(a.kg)||0)?t:a,e.sets[0]||{kg:0,reps:0}), est=epley(e.sets);
       const cur=L[lk]||(L[lk]={name:e.name,wk:k,top:0,reps:'',est:0,sets:0});
       cur.sets+=e.sets.length; if(!e.odd&&(parseFloat(top.kg)||0)>cur.top){ cur.top=parseFloat(top.kg)||0; cur.reps=top.reps; } if(!e.odd&&est>cur.est)cur.est=est; }); });
-  ST.runs.filter(r=>r&&r.date).forEach(r=>{ const w=get(wk(r.date)); w.runs++; w.km+=parseFloat(r.km)||0; });
+  ST.runs.filter(r=>r&&r.date&&r.sid!=='hike').forEach(r=>{ const w=get(wk(r.date)); w.runs++; w.km+=parseFloat(r.km)||0; });
   (ST.cardio||[]).filter(c=>c&&c.date).forEach(c=>{ get(wk(c.date)).cmin+=parseInt(c.mins)||0; });
   (ST.body||[]).filter(b=>b&&b.date).sort((a,b)=>a.date<b.date?-1:1).forEach(b=>{ const w=get(wk(b.date)); if(b.kg)w.kg=syncNum(b.kg); if(b.waist)w.waist=syncNum(b.waist); });
   const keys=Object.keys(W).filter(Boolean).sort().reverse();
@@ -4773,6 +4809,7 @@ function openMore(ti,sid,dbl){
   const it=(lab,sub,call,cls)=>'<button class="mitem'+(cls?' '+cls:'')+'" onclick="closeSheet();'+call+'">'+lab+'<span>'+(sub||'')+'</span></button>';
   sheetOpen('<div class="sheet-t">'+esc(s.label)+'</div><div class="sheet-s" style="margin-bottom:12px;"></div>'+
     (lift?it('New gym? Plan it fast','what each exercise trains, and what works here','openNewGym('+A+')'):'')+
+    it('Why this session','','openWhy('+A+')')+
     it('Not today — move it','','startMove('+ti+(dbl?',true':'')+')')+
     it('Skip it this week','',(dbl?'skipDouble':'clearDay')+'('+ti+')')+
     (lift?it('Add an exercise','arms, shoulders, anything','openAddEx(\''+ds+'\',\''+sid+'\',\''+ctxId+'\')'):it('Add some lifting','','openAddEx(\''+ds+'\',\'extra\',\''+ctxId+'\')'))+
@@ -4987,7 +5024,7 @@ function renderToday(){
   if(!slot){
     el.innerHTML=exampleTripCard()+raceNote()+easeBackNote()+draftsCard()+weekLine()+
       '<div class="tdh"><span class="ttag rest">Rest day</span><div class="tdt">Rest</div><div class="tdm">Recovery is where the training lands. Walk, stretch, eat well.</div>'+
-        '<div class="tdb"><button class="ghost" onclick="openDay('+ti+')">Train today instead</button><button class="ghost" style="margin-left:auto;" onclick="openRestMore('+ti+')">More</button></div></div>'+weekStrip(ti)+
+        '<div class="tdb"><button class="ghost" onclick="openChange('+ti+')">Train today instead</button><button class="ghost" style="margin-left:auto;" onclick="openRestMore('+ti+')">More</button></div></div>'+weekStrip(ti)+
       (skipped().length?'<div class="xblk straight"><div class="blab"><span class="bchip">Skipped this week</span></div><div class="xcard">'+
         skipped().map(id=>'<div class="ex" style="align-items:center;cursor:default;"><div class="ex-body"><div class="ex-name">'+esc(SESSIONS[id].label)+'</div></div><button class="xsw" onclick="unskip(\''+id+'\')">Undo</button></div>').join('')+'</div></div>':'')+
       benchDueCard()+renderUnplaced(unplaced)+(ST.drafts[logKey(localDateStr(d),'extra')]||findLog(localDateStr(d),'extra')?extraCard(ti,slot):'')+
@@ -5009,11 +5046,11 @@ function todayCard(ti,d,dateStr,slot,isD){
   else if(lift){ const n=sessionLayout(s,CTX,d).filter(b=>!b.skip).reduce((a,b)=>a+b.pats.length,0); meta='~'+sessionMins(s,CTX,d)+' min · '+n+' exercises · '+blockRPE().replace(/^Week \d — /,''); }
   else if(s.kind==='run'&&!condWorkout(s.id,d))meta='';
   else { const w=condWorkout(s.id,d); meta=w?(w.bw?w.name+' · ':'')+w.kind+' · '+w.dur:''; }
-  const tt=lift?['lift','Lift · '+(emomOn(s,CTX,d)?'EMOM pairs':'straight sets')]:bwd?['lift','Rope + bodyweight']:s.kind==='run'&&!condWorkout(s.id,d)?['run','Run']:['cond','Conditioning'];
+  const tt=lift?['lift','Lift · '+(emomOn(s,CTX,d)?'EMOM pairs':'straight sets')]:bwd?['lift','Rope + bodyweight']:s.kind==='run'&&!condWorkout(s.id,d)?['run',s.id==='hike'?'Hike':'Run']:['cond','Conditioning'];
   const fc=lift&&!done?finCount(ds,s.id):null, pct=fc&&fc.all?Math.round(fc.done/fc.all*100):0;
   return '<div class="tdh">'+(lift?'':'<span class="ttag '+tt[0]+'">'+tt[1]+'</span>')+'<div class="tdt">'+esc(slotLabel(slot,d))+'</div>'+(meta?'<div class="tdm">'+esc(meta)+'</div>':'')+
       (lift&&!done?'<div class="pbar"><div id="pbarFill" style="width:'+pct+'%;"></div></div>':'')+
-      (done?'':'<div class="tdb">'+(lift||bwd?'<button class="ghost" onclick="openAdjust('+A+')">Adjust</button>':'')+'<button class="ghost" onclick="openWhy('+A+')">Why this session</button>'+
+      (done?'':'<div class="tdb">'+(lift||bwd?'<button class="ghost" onclick="openAdjust('+A+')">Adjust</button>':'')+(slot.race?'':'<button class="ghost" onclick="openChange('+ti+(isD?',true':'')+')">Change session</button>')+
         '<button class="ghost" style="margin-left:auto;" onclick="openMore('+A+(isD?',true':'')+')">More</button></div>')+'</div>'+
     (done?'<div class="xcard" style="padding:16px;margin-top:16px;">'+loggedBlock(ds,s.id,s.kind)+
         sessionPRs(done).map(x=>'<div class="hintl" style="color:var(--green);font-weight:600;">New best: '+esc(x.name)+' — est. '+x.cur+' kg (was '+x.prev+')</div>').join('')+'</div>'+
@@ -5178,7 +5215,7 @@ function sessionBody(s,ctxId,d){
     body='<div class="xcard" style="margin-top:16px;"><div class="ex" style="cursor:default;"><div class="ex-body">'+
       '<div class="ex-name" style="font-size:15px;">'+esc(ri.detail)+'</div>'+
       '<div class="ex-note">'+esc(ri.blurb)+'</div>'+
-      (last?'<div class="prog"><span class="prog-v">Last week '+last.km+'km'+(last.pace?' @ '+paceStr(last.pace):'')+'</span>'+
+      (last&&s.id!=='hike'?'<div class="prog"><span class="prog-v">Last week '+last.km+'km'+(last.pace?' @ '+paceStr(last.pace):'')+'</span>'+
         (prev&&prev.pace&&last.pace?delta(last.pace,prev.pace,'pace',true):'')+
         '<span style="margin-left:auto;">'+spark(rs.map(r=>r.pace||0).filter(x=>x>0),52,16,true,'var(--accent)')+'</span></div>':'')+
       '</div></div></div>';
